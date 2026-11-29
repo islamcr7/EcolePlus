@@ -1,0 +1,89 @@
+# École Plus — Gestion d'école privée (modèle algérien)
+
+Plateforme de gestion pour une école de cours de soutien (mathématiques, physique, langues…)
+du primaire au BAC, avec un portail élève / enseignant. Interface bilingue **français / arabe** (RTL).
+
+## Démarrage
+
+Prérequis : **Node.js 22.13+** (la base SQLite est intégrée à Node, rien d'autre à installer).
+
+```powershell
+npm run install:all
+npm run dev
+```
+
+- Interface : http://localhost:5173
+- API : http://localhost:4000
+
+En développement (`npm run dev`), une base vide est remplie avec des **données de démonstration fictives** :
+
+| Rôle | Identifiant | Mot de passe |
+|---|---|---|
+| Administration | `admin` | `admin123` |
+| Enseignant | `k.benali` | `prof123` |
+| Élève | `amine.saidi` | `eleve123` |
+
+Pour recharger les données de démo : arrêter le serveur, puis `npm run reset-db` (efface toutes les données).
+
+## Sécurité
+
+- **Clé des sessions** : générée aléatoirement au premier démarrage dans `server/data/jwt-secret.key`
+  (ou fournie par la variable `JWT_SECRET`, 32 caractères minimum). Ne jamais partager ce fichier.
+- **Production** (`npm start`) : aucune donnée de démo. Au premier accès, l'écran « Première installation »
+  fait créer le compte administrateur. Les comptes de démo ne sont jamais affichés sur la page de connexion.
+- **Mots de passe de démo** : s'il en reste, un bandeau rouge prévient l'administrateur et
+  Paramètres › Sécurité permet de les réinitialiser en un clic.
+- **Connexion** : après 5 essais ratés sur un compte (ou 20 depuis une même adresse), blocage de 15 minutes.
+  Mots de passe de 8 caractères minimum.
+- **Paiements** : un encaissement ne se supprime plus ; il s'**annule** avec un motif obligatoire,
+  et la trace (reçu, montant, qui, quand, pourquoi) reste visible dans Paiements › Historique › Annulés.
+- **Navigateur** : en-têtes de sécurité (CSP, anti-intégration dans une autre page, nosniff).
+- **À faire à l'hébergement** : servir le site en **HTTPS** (ex. Caddy ou nginx + Let's Encrypt) ;
+  derrière un tel proxy, définir `TRUST_PROXY=1`. Sauvegarder régulièrement `server/data/`.
+
+## Fonctionnalités
+
+**Administration**
+- Élèves : fiche complète (niveau 1AP→3AS, filière, établissement, parent/tuteur), identifiants générés automatiquement
+- Enseignants : spécialité, part (%) reversée sur les mensualités
+- Groupes : matière, niveau, enseignant, salle, capacité, mensualité en DA, créneaux horaires
+  (détection des conflits de salle et d'enseignant)
+- Emploi du temps hebdomadaire (semaine algérienne : samedi → vendredi), filtrable par enseignant/salle
+- Paiements : état des mensualités par mois (payé / partiel / impayé), remises, encaissement
+  (espèces, CCP, BaridiMob, virement), **reçu imprimable**, historique, rémunération des enseignants
+- Annonces à toute l'école ou à un groupe ; matières et salles configurables
+
+**Enseignant**
+- Mes groupes, feuille d'appel (présent / absent / retard / excusé), historique des séances
+- Évaluations et notes (barème libre, trimestres, moyennes /20)
+- Dépôt de cours (PDF, Word, images, audio, vidéo… ou lien YouTube/Drive)
+- Remarques aux élèves (encouragement / avertissement / information), messagerie, annonces de groupe
+
+**Élève**
+- Tableau de bord : semaine, dernières remarques, derniers cours, solde du mois
+- Cours à télécharger, notes avec moyenne du groupe, présences, remarques, paiements et reçus
+- Messagerie avec ses enseignants et l'administration
+
+## Structure
+
+```
+server/   API Express + SQLite (node:sqlite)
+  src/schema.sql      schéma de la base
+  src/seed.js         données de démo
+  src/routes/*.js     un fichier par module
+  data/               base school.db + fichiers déposés (non versionné)
+client/   React + Vite
+  src/lib/i18n.jsx    traductions FR / AR
+  src/lib/constants.js niveaux, filières, jours (système algérien)
+  src/pages/*.jsx     une page par écran
+```
+
+## Production
+
+```powershell
+npm run build
+npm start
+```
+
+Le serveur sert alors l'interface compilée et l'API sur le même port (`PORT`, 4000 par défaut).
+Sauvegardez régulièrement le dossier `server/data/`.

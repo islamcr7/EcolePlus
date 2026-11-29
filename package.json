@@ -1,0 +1,16 @@
+{
+  "name": "school-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Plateforme de gestion d'école privée de cours de soutien (modèle algérien)",
+  "scripts": {
+    "install:all": "npm install && npm --prefix server install && npm --prefix client install",
+    "dev": "concurrently -n api,web -c green,blue \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix server start",
+    "reset-db": "npm --prefix server run reset"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
