@@ -1,0 +1,38 @@
+# Déploiement d'École Plus sur Render (https://render.com) via « Blueprint ».
+# Un seul service Node : il sert à la fois l'API et l'interface compilée.
+services:
+  - type: web
+    name: ecole-plus
+    runtime: node
+    region: frankfurt # le plus proche de l'Algérie
+    # Un disque persistant est indispensable (base SQLite + fichiers de cours) :
+    # il n'est pas disponible sur l'offre gratuite, d'où l'offre « starter ».
+    plan: starter
+    branch: main
+    autoDeploy: true
+    buildCommand: >-
+      npm --prefix server ci &&
+      npm --prefix client ci --include=dev &&
+      npm --prefix client run build
+    startCommand: npm --prefix server start
+    healthCheckPath: /api/auth/setup
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      # Clé qui signe les sessions : générée une fois par Render, jamais dans le code.
+      - key: JWT_SECRET
+        generateValue: true
+      # Render place l'application derrière un proxy : nécessaire pour la limite de tentatives par adresse IP.
+      - key: TRUST_PROXY
+        value: "1"
+      # Base de données, fichiers déposés : sur le disque persistant ci-dessous.
+      - key: DATA_DIR
+        value: /var/data
+      - key: TZ
+        value: Africa/Algiers
+    disk:
+      name: ecole-plus-data
+      mountPath: /var/data
+      sizeGB: 1

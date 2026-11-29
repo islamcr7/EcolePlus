@@ -8,7 +8,9 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export const DATA_DIR = path.resolve(__dirname, '../data');
+// Dossier des données (base, fichiers déposés, clé secrète). DATA_DIR permet de le placer
+// sur un disque persistant chez l'hébergeur (ex. /var/data sur Render).
+export const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.resolve(__dirname, '../data');
 export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 export const DB_FILE = process.env.DB_FILE || path.join(DATA_DIR, 'school.db'); // DB_FILE : base alternative (tests)
 

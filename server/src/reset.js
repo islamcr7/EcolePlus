@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const dataDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../data');
+const dataDir = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../data');
 for (const f of ['school.db', 'school.db-wal', 'school.db-shm']) fs.rmSync(path.join(dataDir, f), { force: true });
 fs.rmSync(path.join(dataDir, 'uploads'), { recursive: true, force: true });
 
