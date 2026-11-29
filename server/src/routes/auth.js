@@ -3,6 +3,7 @@ import { q } from '../db.js';
 import { auth, signToken, HttpError } from '../auth.js';
 import { checkPassword, createUser, hashPassword, MIN_PASSWORD, USER_COLS } from '../users.js';
 import { blockedMinutes, recordFailure, recordSuccess } from '../ratelimit.js';
+import { blockInDemo, isDemo } from '../demo.js';
 
 const r = Router();
 
@@ -28,7 +29,7 @@ r.post('/login', (req, res) => {
 
 r.get('/me', auth(), (req, res) => res.json(publicMe(req.user.id)));
 
-r.post('/password', auth(), (req, res) => {
+r.post('/password', auth(), blockInDemo, (req, res) => {
   const { current, next } = req.body || {};
   const user = q.get('SELECT password_hash FROM users WHERE id = ?', req.user.id);
   if (!checkPassword(String(current || ''), user.password_hash)) throw new HttpError(400, 'wrong_password');
@@ -43,7 +44,8 @@ r.post('/password', auth(), (req, res) => {
  */
 const needsSetup = () => q.get('SELECT COUNT(*) AS n FROM users').n === 0;
 
-r.get('/setup', (req, res) => res.json({ needsSetup: needsSetup() }));
+// demo : la page de connexion affiche alors les comptes de démonstration
+r.get('/setup', (req, res) => res.json({ needsSetup: needsSetup(), demo: isDemo }));
 
 r.post('/setup', (req, res) => {
   if (!needsSetup()) throw new HttpError(403, 'forbidden');

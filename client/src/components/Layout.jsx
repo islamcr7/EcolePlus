@@ -166,6 +166,11 @@ export default function Layout() {
             </button>
           </div>
         </header>
+        {settings.demo && (
+          <div className="demo-banner" role="note">
+            <Icon name="info" size={16} /> {t('demo.banner')}
+          </div>
+        )}
         <main className="content">
           <Outlet />
         </main>

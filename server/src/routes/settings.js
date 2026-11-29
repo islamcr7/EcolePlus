@@ -10,7 +10,7 @@ const BOOLEANS = ['grades_enabled'];
 export function getSettings() {
   const raw = { ...DEFAULTS };
   for (const row of q.all('SELECT key, value FROM settings')) raw[row.key] = row.value;
-  return Object.fromEntries(BOOLEANS.map((k) => [k, raw[k] === '1']));
+  return { ...Object.fromEntries(BOOLEANS.map((k) => [k, raw[k] === '1'])), demo: process.env.DEMO === '1' };
 }
 
 /** Middleware : bloque une route si la fonctionnalité est désactivée dans les paramètres. */

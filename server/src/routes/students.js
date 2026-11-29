@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { q, tx } from '../db.js';
 import { auth, HttpError } from '../auth.js';
+import { blockInDemo } from '../demo.js';
 import { createUser, updateUser, resetPassword, USER_COLS } from '../users.js';
 import { currentMonth, monthTimeline, schoolYearOf } from '../months.js';
 
@@ -215,7 +216,7 @@ r.delete('/:id', (req, res) => {
   res.json({ ok: true });
 });
 
-r.post('/:id/reset-password', (req, res) => res.json({ password: resetPassword(req.params.id) }));
+r.post('/:id/reset-password', blockInDemo, (req, res) => res.json({ password: resetPassword(req.params.id) }));
 
 // Inscription à un groupe (ou réactivation)
 r.post('/:id/enrollments', (req, res) => {

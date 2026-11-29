@@ -39,6 +39,7 @@ let weakCache = null;
 
 /** Comptes actifs qui utilisent encore le mot de passe de démonstration (résultat mis en cache). */
 export function weakAccounts() {
+  if (process.env.DEMO === '1') return []; // démo publique : mots de passe connus volontairement
   if (!weakCache)
     weakCache = q
       .all('SELECT id, username, role, first_name, last_name, first_name_ar, last_name_ar, password_hash FROM users WHERE active = 1')
@@ -77,6 +78,9 @@ export function updateUser(id, body) {
   const username = body.username?.trim().toLowerCase() || current.username;
   if (username !== current.username && q.get('SELECT 1 FROM users WHERE username = ?', username))
     throw new HttpError(409, 'username_taken');
+  // Démo publique : on ne laisse pas un visiteur renommer ou désactiver un compte (les suivants ne pourraient plus se connecter)
+  if (process.env.DEMO === '1' && (username !== current.username || (body.active !== undefined && !body.active)))
+    throw new HttpError(403, 'demo_readonly');
   q.run(
     `UPDATE users SET username = ?, first_name = ?, last_name = ?, first_name_ar = ?, last_name_ar = ?,
        phone = ?, email = ?, active = ? WHERE id = ?`,

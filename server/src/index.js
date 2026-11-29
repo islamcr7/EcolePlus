@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { q } from './db.js';
 import { seed } from './seed.js';
 import { weakAccounts } from './users.js';
+import { isDemo, startDemoResets } from './demo.js';
 
 import authRoutes from './routes/auth.js';
 import studentRoutes from './routes/students.js';
@@ -29,14 +30,16 @@ const PORT = Number(portArg > -1 ? process.argv[portArg + 1] : process.env.PORT)
 
 // Données de démonstration : uniquement si on le demande (`--demo`, utilisé par `npm run dev`).
 // En production, la base démarre vide et l'écran de première installation fait créer l'administrateur.
+// DEMO=1 : version de démonstration publique (voir demo.js).
 if (q.get('SELECT COUNT(*) AS n FROM users').n === 0) {
-  if (process.argv.includes('--demo')) {
+  if (process.argv.includes('--demo') || isDemo) {
     seed();
     console.log('Base initialisée avec les données de démonstration.');
   } else {
     console.log("Base vide : ouvrez l'application pour créer le compte administrateur.");
   }
 }
+if (isDemo) startDemoResets();
 
 const weak = weakAccounts();
 if (weak.length)

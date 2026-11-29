@@ -1,13 +1,24 @@
 # Déploiement d'École Plus sur Render (https://render.com) via « Blueprint ».
-# Un seul service Node : il sert à la fois l'API et l'interface compilée.
+#
+# Ce fichier crée la DÉMO PUBLIQUE GRATUITE : données fictives, comptes de démo affichés sur la page
+# de connexion, remise à zéro automatique toutes les 6 h. Idéal pour présenter le logiciel à des clients.
+# Sur l'offre gratuite, le site s'endort après 15 min sans visite (≈ 1 min pour se réveiller) et
+# les données ne sont pas conservées : NE PAS utiliser pour une vraie école.
+#
+# Pour une vraie école (données conservées) : supprimer DEMO, passer `plan: starter` et ajouter
+#   - key: DATA_DIR
+#     value: /var/data
+# ainsi que :
+#   disk:
+#     name: ecole-plus-data
+#     mountPath: /var/data
+#     sizeGB: 1
 services:
   - type: web
-    name: ecole-plus
+    name: ecole-plus-demo
     runtime: node
     region: frankfurt # le plus proche de l'Algérie
-    # Un disque persistant est indispensable (base SQLite + fichiers de cours) :
-    # il n'est pas disponible sur l'offre gratuite, d'où l'offre « starter ».
-    plan: starter
+    plan: free
     branch: main
     autoDeploy: true
     buildCommand: >-
@@ -21,18 +32,16 @@ services:
         value: "24"
       - key: NODE_ENV
         value: production
+      # Version de démonstration publique (voir server/src/demo.js)
+      - key: DEMO
+        value: "1"
+      - key: DEMO_RESET_HOURS
+        value: "6"
       # Clé qui signe les sessions : générée une fois par Render, jamais dans le code.
       - key: JWT_SECRET
         generateValue: true
       # Render place l'application derrière un proxy : nécessaire pour la limite de tentatives par adresse IP.
       - key: TRUST_PROXY
         value: "1"
-      # Base de données, fichiers déposés : sur le disque persistant ci-dessous.
-      - key: DATA_DIR
-        value: /var/data
       - key: TZ
         value: Africa/Algiers
-    disk:
-      name: ecole-plus-data
-      mountPath: /var/data
-      sizeGB: 1

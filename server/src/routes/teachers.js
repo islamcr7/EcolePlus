@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { q, tx } from '../db.js';
 import { auth, HttpError } from '../auth.js';
+import { blockInDemo } from '../demo.js';
 import { createUser, updateUser, resetPassword, USER_COLS } from '../users.js';
 import { addMonths, currentMonth, isSummer, schoolYearOf } from '../months.js';
 
@@ -49,7 +50,7 @@ r.delete('/:id', auth('admin'), (req, res) => {
   res.json({ ok: true });
 });
 
-r.post('/:id/reset-password', auth('admin'), (req, res) => res.json({ password: resetPassword(req.params.id) }));
+r.post('/:id/reset-password', auth('admin'), blockInDemo, (req, res) => res.json({ password: resetPassword(req.params.id) }));
 
 const toMin = (hhmm) => {
   const [h, m] = hhmm.split(':').map(Number);

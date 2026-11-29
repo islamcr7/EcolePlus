@@ -5,23 +5,22 @@ import { useI18n } from '../lib/i18n.jsx';
 import { Loading } from '../components/ui.jsx';
 import { Icon } from '../components/icons.jsx';
 
-// Comptes de démonstration : affichés uniquement en développement (`npm run dev`), jamais en production.
-const DEMO = import.meta.env.DEV
-  ? [
-      ['admin', 'admin', 'admin123'],
-      ['teacher', 'k.benali', 'prof123'],
-      ['student', 'amine.saidi', 'eleve123'],
-    ]
-  : [];
+// Comptes de démonstration : affichés en développement (`npm run dev`) et dans la démo publique (DEMO=1),
+// jamais sur une installation réelle.
+const DEMO_ACCOUNTS = [
+  ['admin', 'admin', 'admin123'],
+  ['teacher', 'k.benali', 'prof123'],
+  ['student', 'amine.saidi', 'eleve123'],
+];
 
 const MIN_PASSWORD = 8;
 
 export default function Login() {
   const { t, lang, setLang } = useI18n();
-  const [needsSetup, setNeedsSetup] = useState(null);
+  const [status, setStatus] = useState(null); // { needsSetup, demo }
 
   useEffect(() => {
-    api.get('/auth/setup').then((r) => setNeedsSetup(r.needsSetup)).catch(() => setNeedsSetup(false));
+    api.get('/auth/setup').then(setStatus).catch(() => setStatus({ needsSetup: false, demo: false }));
   }, []);
 
   return (
@@ -46,13 +45,13 @@ export default function Login() {
           <button className={lang === 'fr' ? 'active' : ''} onClick={() => setLang('fr')}>FR</button>
           <button className={lang === 'ar' ? 'active' : ''} onClick={() => setLang('ar')}>عربي</button>
         </div>
-        {needsSetup === null ? <Loading /> : needsSetup ? <SetupForm /> : <LoginForm />}
+        {status === null ? <Loading /> : status.needsSetup ? <SetupForm /> : <LoginForm showDemo={import.meta.env.DEV || status.demo} />}
       </div>
     </div>
   );
 }
 
-function LoginForm() {
+function LoginForm({ showDemo }) {
   const { login } = useAuth();
   const { t, error } = useI18n();
   const [username, setUsername] = useState('');
@@ -87,10 +86,10 @@ function LoginForm() {
       <button className="btn btn-primary btn-block" disabled={busy}>
         {t('login.submit')}
       </button>
-      {DEMO.length > 0 && (
+      {showDemo && (
         <div className="demo">
           <div className="demo-title">{t('login.demo')}</div>
-          {DEMO.map(([role, u, p]) => (
+          {DEMO_ACCOUNTS.map(([role, u, p]) => (
             <button
               type="button"
               key={u}
