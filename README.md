@@ -110,8 +110,8 @@ Activable dans **Paramètres › Fonctionnalités › Section crèche / préscol
   récupère l'enfant (choisie parmi les personnes autorisées, avertissement sinon), cahier de liaison
   (repas, sieste, humeur, petit mot). L'arrivée compte comme présence dans l'appel de la section.
 - **Fiche de l'enfant** : historique du cahier de liaison.
-- Base : une table ajoutée (). Retour arrière : étiquette git  et sauvegarde
-  de la base dans .
+- Base : une table ajoutée (`daycare_days`). Retour arrière : étiquette git `avant-creche-v2` et sauvegarde
+  de la base dans `server/data/backups/`.
 
 **Revenir en arrière** : désactiver l'option dans Paramètres suffit à tout masquer. Pour revenir au code
 d'avant : `git checkout avant-creche` (étiquette posée avant ces changements). Une copie de la base d'avant
