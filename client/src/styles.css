@@ -730,3 +730,67 @@ input[type='search']::-webkit-search-cancel-button { display: none; }
 .child-safety-pickup { background: #f0f9ff; color: #075985; border: 1px solid #bae6fd; }
 .child-safety .icon { flex: none; margin-top: 2px; }
 .child-account-note { display: flex; gap: 8px; align-items: flex-start; background: #f8f9fb; padding: 10px 12px; border-radius: 8px; }
+
+/* =====================================================================
+   Page Crèche : journée des enfants (tablette)
+   ===================================================================== */
+.capitalize { text-transform: capitalize; }
+.month-picker input[type='date'] { border: 0; min-height: 30px; padding: 2px 4px; width: auto; background: transparent; font-weight: 600; }
+.creche-section + .creche-section { margin-top: 22px; }
+.creche-section-title { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 1.05rem; }
+.creche-section-title::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.child-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.child-card { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 14px; display: grid; gap: 10px; box-shadow: var(--shadow); border-top: 4px solid #d0d5dd; align-content: start; }
+.child-card.is-present { border-top-color: #12b76a; }
+.child-card.is-left { border-top-color: #2e90fa; }
+.child-head { display: flex; align-items: center; gap: 10px; }
+.child-id { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.child-name { font-weight: 700; color: var(--text); font-size: 1.02rem; }
+.child-status { font-size: 0.76rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.st-absent { background: #f2f4f7; color: #475467; }
+.st-present { background: #ecfdf3; color: #067647; }
+.st-left { background: #eff8ff; color: #175cd3; }
+.child-health { display: flex; gap: 6px; align-items: flex-start; background: #fef3f2; color: #b42318; border: 1px solid #fecdca; border-radius: 8px; padding: 6px 10px; font-size: 0.84rem; font-weight: 600; }
+.child-health .icon { flex: none; margin-top: 2px; }
+.child-main { min-height: 46px; font-size: 1rem; }
+.child-picked { display: flex; gap: 6px; align-items: center; }
+.child-log { display: grid; gap: 8px; border-top: 1px dashed var(--border); padding-top: 10px; }
+.log-row { display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: center; }
+.log-label { display: inline-flex; gap: 6px; align-items: center; font-size: 0.82rem; font-weight: 600; color: #475467; }
+.seg-sm button { padding: 5px 6px; font-size: 0.78rem; }
+.nap-times { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.nap-times input { width: auto; min-height: 34px; padding: 4px 8px; }
+.nap-times label { display: flex; flex-direction: column; gap: 2px; font-size: 0.76rem; color: var(--muted); }
+.log-note { min-height: 0; font-size: 0.88rem; }
+.log-times summary { cursor: pointer; font-size: 0.8rem; color: var(--muted); }
+.log-times .nap-times { margin-top: 6px; }
+
+/* Paramètres : installation de la crèche */
+.setup-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 8px 0 0; padding: 10px 12px; background: #f8f9fb; border-radius: 10px; }
+.feature-row + .feature-row { margin-top: 14px; padding-top: 14px; border-top: 1px solid #eef0f3; }
+.setup-table { display: grid; gap: 6px; }
+.setup-head, .setup-row-item { display: grid; grid-template-columns: 1.4fr 1.6fr 1fr 0.8fr; gap: 8px; align-items: center; }
+.setup-row-item { padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
+.setup-row-item.is-done { background: #f6fef9; }
+.setup-row-item.field-full { grid-template-columns: 1.4fr 1fr; }
+
+/* Fiche enfant : cahier de liaison */
+.daycare-log-card { margin-top: 20px; }
+.daycare-log { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; }
+.daycare-log li { padding: 10px 16px; border-bottom: 1px solid #eef0f3; display: grid; gap: 6px; }
+.daycare-log li:last-child { border-bottom: 0; }
+.dl-date { display: flex; justify-content: space-between; gap: 10px; }
+.dl-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.dl-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 0.76rem; padding: 2px 8px; border-radius: 999px; background: #f2f4f7; color: #344054; }
+.dl-tag.tone-green { background: #ecfdf3; color: #067647; }
+.dl-tag.tone-amber { background: #fffaeb; color: #b54708; }
+.dl-tag.tone-red { background: #fef3f2; color: #b42318; }
+.dl-note { margin: 0; color: #475467; font-style: italic; font-size: 0.88rem; }
+
+@media (max-width: 860px) {
+  .child-grid { grid-template-columns: 1fr; }
+  .setup-head { display: none; }
+  .setup-row-item, .setup-row-item.field-full { grid-template-columns: 1fr 1fr; }
+  .setup-row-item .check { grid-column: 1 / -1; }
+}
+.setup-row-item .badge { justify-self: start; }

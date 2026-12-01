@@ -29,4 +29,4 @@ export function SettingsProvider({ children }) {
 export const useSettings = () => useContext(SettingsContext);
 
 /** Chemins de pages liés à une fonctionnalité désactivable. */
-export const FEATURE_PATHS = { '/grades': 'grades_enabled' };
+export const FEATURE_PATHS = { '/grades': 'grades_enabled', '/creche': 'creche_enabled' };

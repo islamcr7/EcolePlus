@@ -4,7 +4,7 @@ import { api } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { useSettings } from '../lib/settings.jsx';
 import { isChild, levelLabel, PAYMENT_METHODS, streamLabel } from '../lib/constants.js';
-import { fmtDA, fmtDate, fmtMonth, fmtAge, fmtSchoolYear } from '../lib/format.js';
+import { fmtDA, fmtDate, fmtMonth, fmtAge, fmtRange, fmtSchoolYear } from '../lib/format.js';
 import {
   Async, Avatar, Badge, Card, ConfirmButton, CredentialsModal, Empty, Field, FormModal, Modal, SubjectTag, useAction, useConfirm, useFetch, useToast,
 } from '../components/ui.jsx';
@@ -236,6 +236,8 @@ export default function StudentProfile() {
                 <Empty icon="groups">{t('profile.noCourse')}</Empty>
               </Card>
             )}
+
+            {child && settings.creche_enabled && <DaycareLog childId={s.id} />}
 
             <div className="grid-2 profile-bottom">
               <Card
@@ -585,5 +587,68 @@ function PaymentHistory({ courses, onReceipt }) {
         ))}
       </tbody>
     </table>
+  );
+}
+
+/** Cahier de liaison de l'enfant : les dernières journées à la crèche. */
+function DaycareLog({ childId }) {
+  const { t, locale } = useI18n();
+  const state = useFetch(`/daycare/child/${childId}?limit=15`);
+  const tone = (v, bad, mid) => (v === bad ? 'red' : mid.includes(v) ? 'amber' : 'green');
+  return (
+    <Card
+      title={t('creche.logTitle')}
+      className="daycare-log-card"
+      actions={<Link className="link small" to="/creche">{t('nav.creche')} →</Link>}
+      pad={false}
+    >
+      <Async state={state} rows={3}>
+        {(days) =>
+          days.length ? (
+            <ul className="daycare-log">
+              {days.map((d) => (
+                <li key={d.date}>
+                  <div className="dl-date">
+                    <strong className="capitalize">
+                      {new Date(`${d.date}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' })}
+                    </strong>
+                    <span className="muted small">{d.arrived_at ? fmtRange(d.arrived_at, d.left_at || '…') : t('creche.absentDay')}</span>
+                  </div>
+                  <div className="dl-tags">
+                    {d.meal && (
+                      <span className={`dl-tag tone-${tone(d.meal, 'none', ['half', 'little'])}`}>
+                        <Icon name="utensils" size={13} /> {t(`creche.meal_${d.meal}`)}
+                      </span>
+                    )}
+                    {d.nap_from && (
+                      <span className="dl-tag">
+                        <Icon name="moon" size={13} /> {fmtRange(d.nap_from, d.nap_to || '…')}
+                      </span>
+                    )}
+                    {d.mood && (
+                      <span className={`dl-tag tone-${tone(d.mood, 'upset', ['tired'])}`}>
+                        <Icon name="smile" size={13} /> {t(`creche.mood_${d.mood}`)}
+                      </span>
+                    )}
+                    {d.picked_up_by && (
+                      <span className="dl-tag">
+                        <Icon name="users" size={13} /> {d.picked_up_by}
+                      </span>
+                    )}
+                  </div>
+                  {d.note && (
+                    <p className="dl-note" dir="auto">
+                      « {d.note} »
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty icon="sun">{t('creche.noLog')}</Empty>
+          )
+        }
+      </Async>
+    </Card>
   );
 }

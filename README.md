@@ -101,6 +101,18 @@ Activable dans **Paramètres › Fonctionnalités › Section crèche / préscol
 - Base de données : 3 colonnes ajoutées automatiquement au démarrage (`users.can_login`, `students.health_notes`,
   `students.pickup_persons`). Rien n'est supprimé : l'ancienne version du code fonctionne avec la base migrée.
 
+
+### Crèche au quotidien (page « Crèche »)
+
+- **Installation en un clic** : Paramètres › Section crèche › « Installer les sections » crée la matière Crèche,
+  les sections choisies (tarif, capacité) et l'option cantine. Les sections existantes ne sont jamais modifiées.
+- **Page Crèche** (admin, et éducatrice ayant une section) : arrivée / départ à l'heure exacte, personne qui
+  récupère l'enfant (choisie parmi les personnes autorisées, avertissement sinon), cahier de liaison
+  (repas, sieste, humeur, petit mot). L'arrivée compte comme présence dans l'appel de la section.
+- **Fiche de l'enfant** : historique du cahier de liaison.
+- Base : une table ajoutée (). Retour arrière : étiquette git  et sauvegarde
+  de la base dans .
+
 **Revenir en arrière** : désactiver l'option dans Paramètres suffit à tout masquer. Pour revenir au code
 d'avant : `git checkout avant-creche` (étiquette posée avant ces changements). Une copie de la base d'avant
 la migration est dans `server/data/backups/`.

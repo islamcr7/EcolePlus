@@ -19,7 +19,13 @@ export const requireFeature = (key) => (req, res, next) =>
 
 const r = Router();
 
-r.get('/', auth(), (req, res) => res.json(getSettings()));
+r.get('/', auth(), (req, res) => {
+  const s = getSettings();
+  // Éducatrice : le menu « Crèche » n'apparaît que si une section crèche lui est attribuée
+  if (req.user.role === 'teacher')
+    s.my_creche = !!q.get("SELECT 1 FROM class_groups WHERE active = 1 AND teacher_id = ? AND level IN ('CRB', 'CRM', 'CRG', 'PRE')", req.user.id);
+  res.json(s);
+});
 
 // Sécurité : comptes qui utilisent encore un mot de passe de démonstration
 r.get('/security', auth('admin'), (req, res) => res.json({ weakAccounts: weakAccounts() }));

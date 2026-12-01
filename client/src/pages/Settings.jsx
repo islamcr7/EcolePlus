@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { useSettings } from '../lib/settings.jsx';
-import { Async, Badge, Card, ConfirmButton, CredentialsModal, Empty, PageHeader, useAction, useFetch } from '../components/ui.jsx';
+import { Async, Badge, Card, ConfirmButton, CredentialsModal, Empty, FormModal, PageHeader, useAction, useFetch, useToast } from '../components/ui.jsx';
+import { levelLabel } from '../lib/constants.js';
 import { Icon } from '../components/icons.jsx';
 
 export default function Settings() {
@@ -13,7 +14,8 @@ export default function Settings() {
       <SecurityCard />
       <Card title={t('settings.features')} className="settings-features">
         <FeatureToggle settingKey="grades_enabled" icon="chart" title={t('settings.gradesTitle')} hint={t('settings.gradesHint')} />
-        <FeatureToggle settingKey="creche_enabled" icon="users" title={t('settings.crecheTitle')} hint={t('settings.crecheHint')} />
+        <FeatureToggle settingKey="creche_enabled" icon="sun" title={t('settings.crecheTitle')} hint={t('settings.crecheHint')} />
+        <CrecheSetupLine />
       </Card>
       <div className="grid-2">
         <Card title={t('settings.subjects')}>
@@ -198,5 +200,109 @@ function SecurityCard() {
       </Async>
       {creds && <CredentialsModal creds={creds} onClose={() => setCreds(null)} />}
     </Card>
+  );
+}
+
+/** Raccourci sous l'interrupteur crèche : installer les sections en un clic. */
+function CrecheSetupLine() {
+  const { t } = useI18n();
+  const { settings } = useSettings();
+  const [open, setOpen] = useState(false);
+  if (!settings.creche_enabled) return null;
+  return (
+    <div className="setup-line">
+      <span className="muted small">{t('creche.setupLine')}</span>
+      <button className="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>
+        <Icon name="plus" size={15} /> {t('creche.setupButton')}
+      </button>
+      {open && <CrecheSetupModal onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+/** Installation en un clic : sections choisies (tarif, capacité) + option cantine. */
+function CrecheSetupModal({ onClose }) {
+  const { t, lang } = useI18n();
+  const toast = useToast();
+  const state = useFetch('/daycare/setup');
+  const [rows, setRows] = useState(null);
+  const [cantine, setCantine] = useState({ on: true, fee: 2500 });
+  const { run, busy } = useAction();
+
+  useEffect(() => {
+    if (!state.data || rows) return;
+    setRows(
+      ['CRB', 'CRM', 'CRG', 'PRE'].map((level) => ({
+        level,
+        on: !state.data.existingLevels.includes(level),
+        exists: state.data.existingLevels.includes(level),
+        name: state.data.defaultNames[level],
+        fee: level === 'CRB' ? 10000 : level === 'PRE' ? 7000 : 8000,
+        capacity: level === 'CRB' ? 8 : 15,
+      })),
+    );
+  }, [state.data, rows]);
+
+  const set = (i, patch) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+
+  const submit = async () => {
+    const body = {
+      sections: rows.filter((r) => r.on && !r.exists).map(({ level, name, fee, capacity }) => ({ level, name, fee, capacity })),
+      cantine_fee: cantine.on && !state.data.hasCantine ? cantine.fee : 0,
+    };
+    const r = await run(() => api.post('/daycare/setup', body), null);
+    if (r) {
+      toast(r.created.length ? t('creche.setupDone', { n: r.created.length }) : t('creche.setupNothing'));
+      onClose();
+    }
+  };
+
+  return (
+    <FormModal title={t('creche.setupTitle')} onClose={onClose} onSubmit={submit} busy={busy} wide submitLabel={t('creche.setupSubmit')}>
+      <p className="muted small field-full">{t('creche.setupHint')}</p>
+      {!rows ? (
+        <div className="field-full"><Async state={state}>{() => null}</Async></div>
+      ) : (
+        <>
+          <div className="setup-table field-full">
+            <div className="setup-head muted small">
+              <span />
+              <span>{t('group.name')}</span>
+              <span>{t('group.fee')}</span>
+              <span>{t('group.capacity')}</span>
+            </div>
+            {rows.map((r, i) => (
+              <div key={r.level} className={`setup-row-item ${r.exists ? 'is-done' : ''}`}>
+                <label className="check">
+                  <input type="checkbox" checked={r.on || r.exists} disabled={r.exists} onChange={(e) => set(i, { on: e.target.checked })} />
+                  <strong>{levelLabel(r.level, lang)}</strong>
+                </label>
+                {r.exists ? (
+                  <span className="badge badge-green">{t('creche.alreadyExists')}</span>
+                ) : (
+                  <>
+                    <input value={r.name} onChange={(e) => set(i, { name: e.target.value })} disabled={!r.on} aria-label={t('group.name')} />
+                    <input type="number" min="0" step="1" inputMode="numeric" value={r.fee} onChange={(e) => set(i, { fee: e.target.value })} disabled={!r.on} aria-label={t('group.fee')} />
+                    <input type="number" min="1" step="1" inputMode="numeric" value={r.capacity} onChange={(e) => set(i, { capacity: e.target.value })} disabled={!r.on} aria-label={t('group.capacity')} />
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+          <div className={`setup-row-item field-full ${state.data.hasCantine ? 'is-done' : ''}`}>
+            <label className="check">
+              <input type="checkbox" checked={cantine.on || state.data.hasCantine} disabled={state.data.hasCantine} onChange={(e) => setCantine({ ...cantine, on: e.target.checked })} />
+              <strong>{t('creche.cantineOption')}</strong>
+            </label>
+            {state.data.hasCantine ? (
+              <span className="badge badge-green">{t('creche.alreadyExists')}</span>
+            ) : (
+              <input type="number" min="0" step="1" inputMode="numeric" value={cantine.fee} onChange={(e) => setCantine({ ...cantine, fee: e.target.value })} disabled={!cantine.on} aria-label={t('group.fee')} />
+            )}
+          </div>
+          <p className="muted small field-full">{t('creche.setupAfter')}</p>
+        </>
+      )}
+    </FormModal>
   );
 }

@@ -22,6 +22,7 @@ import messageRoutes from './routes/messages.js';
 import announcementRoutes from './routes/announcements.js';
 import dashboardRoutes from './routes/dashboard.js';
 import settingsRoutes from './routes/settings.js';
+import daycareRoutes from './routes/daycare.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // `--port` (utilisé en dev) a priorité sur la variable PORT (utilisée par les hébergeurs).
@@ -94,6 +95,7 @@ app.use('/api/messages', messageRoutes);
 app.use('/api/announcements', announcementRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/settings', settingsRoutes);
+app.use('/api/daycare', daycareRoutes);
 app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));
 
 // En production, le serveur sert aussi le frontend compilé (client/dist).

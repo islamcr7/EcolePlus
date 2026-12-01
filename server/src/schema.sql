@@ -216,3 +216,20 @@ CREATE TABLE IF NOT EXISTS cancelled_payments (
   cancelled_at TEXT NOT NULL DEFAULT (datetime('now')),
   reason       TEXT NOT NULL
 );
+
+-- Crèche : journée de chaque enfant (pointage + cahier de liaison)
+CREATE TABLE IF NOT EXISTS daycare_days (
+  child_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date         TEXT NOT NULL,
+  arrived_at   TEXT,                -- 'HH:MM'
+  left_at      TEXT,
+  picked_up_by TEXT,                -- qui est venu chercher l'enfant
+  meal         TEXT CHECK (meal IN ('all', 'half', 'little', 'none')),
+  nap_from     TEXT,
+  nap_to       TEXT,
+  mood         TEXT CHECK (mood IN ('happy', 'calm', 'tired', 'upset')),
+  note         TEXT,
+  updated_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  updated_at   TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (child_id, date)
+);

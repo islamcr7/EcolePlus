@@ -20,6 +20,7 @@ const NAV = {
       ['/students', 'nav.students', 'users', true],
       ['/teachers', 'nav.teachers', 'teacher'],
       ['/groups', 'nav.groups', 'groups', true],
+      ['/creche', 'nav.creche', 'sun'],
       ['/timetable', 'nav.timetable', 'calendar'],
       ['/payments', 'nav.payments', 'wallet', true],
     ]],
@@ -37,6 +38,7 @@ const NAV = {
     [null, [
       ['/', 'nav.dashboard', 'home', true],
       ['/groups', 'nav.myGroups', 'groups', true],
+      ['/creche', 'nav.creche', 'sun', true],
       ['/timetable', 'nav.timetable', 'calendar', true],
     ]],
     ['nav.sectionTeaching', [
@@ -75,7 +77,10 @@ export default function Layout() {
   const [unread, setUnread] = useState(0);
   const location = useLocation();
   const { settings } = useSettings();
-  const enabled = ([to]) => !FEATURE_PATHS[to] || settings[FEATURE_PATHS[to]];
+  const enabled = ([to]) =>
+    (!FEATURE_PATHS[to] || settings[FEATURE_PATHS[to]]) &&
+    // Crèche : pour une éducatrice, seulement si une section lui est attribuée
+    (to !== '/creche' || user.role === 'admin' || settings.my_creche);
   const sections = NAV[user.role].map(([title, items]) => [title, items.filter(enabled)]).filter(([, items]) => items.length);
   const flat = sections.flatMap(([, items]) => items);
   const primary = flat.filter((i) => i[3]);

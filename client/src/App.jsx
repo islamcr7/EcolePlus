@@ -19,6 +19,7 @@ import Remarks from './pages/Remarks.jsx';
 import Messages from './pages/Messages.jsx';
 import Announcements from './pages/Announcements.jsx';
 import Settings from './pages/Settings.jsx';
+import Creche from './pages/Creche.jsx';
 import MyGrades from './pages/MyGrades.jsx';
 import MyAttendance from './pages/MyAttendance.jsx';
 
@@ -49,6 +50,7 @@ function AppRoutes({ role }) {
         <Route path="announcements" element={<Announcements />} />
         {role !== 'student' && <Route path="groups" element={<Groups />} />}
         {role !== 'student' && <Route path="groups/:id" element={<GroupDetail />} />}
+        {role !== 'student' && settings.creche_enabled && <Route path="creche" element={<Creche />} />}
         {role === 'admin' && (
           <>
             <Route path="students" element={<Students />} />

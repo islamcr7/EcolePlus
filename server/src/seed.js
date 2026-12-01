@@ -128,6 +128,44 @@ export function seed() {
     }
     q.run("INSERT INTO settings (key, value) VALUES ('creche_enabled', '1')");
 
+    // Cahier de liaison : 2 semaines de journées (dimanche → jeudi) + aujourd'hui en cours
+    {
+      const kids = ['nour.benmoussa', 'ilyes.djebbar', 'maria.aitali'].map((u) => studentIds[u].id);
+      const pickups = [['Mère (Amina)', 'Père (Karim)', 'Grand-mère (Fatiha)'], ['Père (Sofiane)', 'Mère (Lamia)'], ['Mère (Nadia)', 'Tante (Samia)']];
+      const meals = ['all', 'all', 'half', 'all', 'little'];
+      const moods = ['happy', 'calm', 'happy', 'tired', 'happy'];
+      const notes = [null, 'A beaucoup aimé la peinture aujourd’hui.', null, 'Un peu fatigué(e) après la sieste.', null, 'A chanté la comptine de la semaine 🎵'];
+      const pad = (n) => String(n).padStart(2, '0');
+      const day = (child, date, v) =>
+        q.run(
+          `INSERT INTO daycare_days (child_id, date, arrived_at, left_at, picked_up_by, meal, nap_from, nap_to, mood, note, updated_by)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          child, date, v.arrived_at, v.left_at ?? null, v.picked_up_by ?? null, v.meal ?? null, v.nap_from ?? null, v.nap_to ?? null, v.mood ?? null, v.note ?? null, tCreche,
+        );
+      let k = 0;
+      for (let back = 14; back >= 1; back--) {
+        const d = addDays(now, -back);
+        if (d.getDay() > 4) continue; // vendredi, samedi : crèche fermée
+        kids.forEach((child, i) => {
+          k++;
+          if ((back + i) % 11 === 0) return; // une absence de temps en temps
+          day(child, iso(d), {
+            arrived_at: `08:${pad(5 + ((k * 7) % 40))}`,
+            left_at: `16:${pad((k * 11) % 45)}`,
+            picked_up_by: pickups[i][k % pickups[i].length],
+            meal: meals[k % meals.length],
+            nap_from: '12:45',
+            nap_to: `14:${pad(5 + ((k * 13) % 40))}`,
+            mood: moods[k % moods.length],
+            note: notes[k % notes.length],
+          });
+        });
+      }
+      // Aujourd'hui : Nour est arrivée et a déjeuné, Ilyes est arrivé, Maria pas encore
+      day(kids[0], iso(now), { arrived_at: '08:05', meal: 'all', mood: 'happy', note: 'Très contente de retrouver ses amis.' });
+      day(kids[1], iso(now), { arrived_at: '08:20' });
+    }
+
 
     // Paiements : tous les mois passés réglés (sauf quelques oublis réalistes), ce mois-ci une partie seulement.
     const thisMonth = iso(now).slice(0, 7);
