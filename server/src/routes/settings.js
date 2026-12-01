@@ -4,8 +4,8 @@ import { auth } from '../auth.js';
 import { weakAccounts } from '../users.js';
 
 // Paramètres de l'école. Valeurs par défaut si rien n'est encore enregistré.
-const DEFAULTS = { grades_enabled: '1' };
-const BOOLEANS = ['grades_enabled'];
+const DEFAULTS = { grades_enabled: '1', creche_enabled: '0' };
+const BOOLEANS = ['grades_enabled', 'creche_enabled'];
 
 export function getSettings() {
   const raw = { ...DEFAULTS };

@@ -3,8 +3,8 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { useSettings } from '../lib/settings.jsx';
-import { levelLabel, PAYMENT_METHODS, streamLabel } from '../lib/constants.js';
-import { fmtDA, fmtDate, fmtMonth, fmtSchoolYear } from '../lib/format.js';
+import { isChild, levelLabel, PAYMENT_METHODS, streamLabel } from '../lib/constants.js';
+import { fmtDA, fmtDate, fmtMonth, fmtAge, fmtSchoolYear } from '../lib/format.js';
 import {
   Async, Avatar, Badge, Card, ConfirmButton, CredentialsModal, Empty, Field, FormModal, Modal, SubjectTag, useAction, useConfirm, useFetch, useToast,
 } from '../components/ui.jsx';
@@ -53,6 +53,7 @@ export default function StudentProfile() {
 
   const d = state.data;
   const s = d?.student;
+  const child = isChild(s?.level);
 
   const openMonth = (course, m) => {
     if (m.status === 'none') return;
@@ -83,15 +84,19 @@ export default function StudentProfile() {
                   <div className="profile-tags">
                     <Badge tone="blue">{s.level}</Badge>
                     <span>{levelLabel(s.level, lang)}</span>
+                    {child && <Badge tone="green">{t('child.badge')}</Badge>}
+                    {child && s.birth_date && <span>· {fmtAge(s.birth_date, t)} ({fmtDate(s.birth_date, locale)})</span>}
                     {s.stream && <span>· {streamLabel(s.stream, lang)}</span>}
                     {s.school && <span>· {s.school}</span>}
                     {!s.active && <Badge>{t('common.inactive')}</Badge>}
                   </div>
                 </div>
                 <div className="profile-actions">
-                  <button className="btn btn-ghost" onClick={async () => { const r = await run(() => api.post(`/students/${s.id}/reset-password`), null); if (r) setCreds({ username: s.username, password: r.password }); }}>
-                    <Icon name="key" size={16} /> <span className="hide-sm">{t('person.resetPassword')}</span>
-                  </button>
+                  {!child && (
+                    <button className="btn btn-ghost" onClick={async () => { const r = await run(() => api.post(`/students/${s.id}/reset-password`), null); if (r) setCreds({ username: s.username, password: r.password }); }}>
+                      <Icon name="key" size={16} /> <span className="hide-sm">{t('person.resetPassword')}</span>
+                    </button>
+                  )}
                   <button className="btn btn-primary" onClick={() => setEditing(true)}>
                     {t('common.edit')}
                   </button>
@@ -116,21 +121,48 @@ export default function StudentProfile() {
                     </span>
                   </a>
                 )}
-                <Link className="contact-btn" to={`/messages/${s.id}`}>
-                  <Icon name="chat" size={18} />
-                  <span>
-                    <span className="muted small">{t('nav.messages')}</span>
-                    <strong>{t('quick.message')}</strong>
+                {!child && (
+                  <Link className="contact-btn" to={`/messages/${s.id}`}>
+                    <Icon name="chat" size={18} />
+                    <span>
+                      <span className="muted small">{t('nav.messages')}</span>
+                      <strong>{t('quick.message')}</strong>
+                    </span>
+                  </Link>
+                )}
+                {!child && (
+                  <span className="contact-btn contact-static">
+                    <Icon name="key" size={18} />
+                    <span>
+                      <span className="muted small">{t('person.username')}</span>
+                      <strong dir="ltr">{s.username}</strong>
+                    </span>
                   </span>
-                </Link>
-                <span className="contact-btn contact-static">
-                  <Icon name="key" size={18} />
-                  <span>
-                    <span className="muted small">{t('person.username')}</span>
-                    <strong dir="ltr">{s.username}</strong>
-                  </span>
-                </span>
+                )}
               </div>
+              {/* Enfant : santé et personnes autorisées, bien visibles */}
+              {child && (s.health_notes || s.pickup_persons) && (
+                <div className="child-safety">
+                  {s.health_notes && (
+                    <div className="child-safety-health">
+                      <Icon name="alert" size={18} />
+                      <div>
+                        <strong>{t('child.health')}</strong>
+                        <p dir="auto">{s.health_notes}</p>
+                      </div>
+                    </div>
+                  )}
+                  {s.pickup_persons && (
+                    <div className="child-safety-pickup">
+                      <Icon name="users" size={18} />
+                      <div>
+                        <strong>{t('child.pickup')}</strong>
+                        <p dir="auto">{s.pickup_persons}</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </section>
 
             {/* Année scolaire + indicateurs clés */}
@@ -166,7 +198,7 @@ export default function StudentProfile() {
                   <div className="stat-value">{d.totals.attendanceRate === null ? '—' : `${d.totals.attendanceRate}%`}</div>
                 </div>
               </div>
-              {settings.grades_enabled && (
+              {settings.grades_enabled && !child && (
                 <div className={`stat ${d.totals.average !== null && d.totals.average < 10 ? 'stat-red' : ''}`}>
                   <span className="stat-icon"><Icon name="chart" /></span>
                   <div>
@@ -189,6 +221,7 @@ export default function StudentProfile() {
               <div className="stack">
                 {d.courses.map((c) => (
                   <CourseCard
+                    child={child}
                     key={c.id}
                     course={c}
                     current={d.current}
@@ -305,7 +338,7 @@ function Legend() {
 }
 
 /** Bloc d'un cours : en-tête, phrase de synthèse, frise des mois, indicateurs. */
-function CourseCard({ course: c, current, onMonth, onPayAll, onUnenroll }) {
+function CourseCard({ course: c, current, onMonth, onPayAll, onUnenroll, child }) {
   const { t, name, locale } = useI18n();
   const { settings } = useSettings();
   const owed = c.totals.owedMonths;
@@ -371,7 +404,7 @@ function CourseCard({ course: c, current, onMonth, onPayAll, onUnenroll }) {
           {c.attendance.total ? t('profile.sessions', { present: c.attendance.present, total: c.attendance.total }) : '—'}
           {c.attendance.absent > 0 && <span className="text-red"> · {t('profile.absences', { n: c.attendance.absent })}</span>}
         </span>
-        {settings.grades_enabled && (
+        {settings.grades_enabled && !child && (
           <span className="chip">
             <Icon name="chart" size={14} />
             {c.grades.avg !== null ? (

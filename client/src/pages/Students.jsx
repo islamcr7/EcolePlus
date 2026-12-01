@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, qs } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
-import { isSecondary, streamLabel } from '../lib/constants.js';
-import { fmtDA } from '../lib/format.js';
+import { isChild, isSecondary, streamLabel } from '../lib/constants.js';
+import { fmtAge, fmtDA } from '../lib/format.js';
+import { useSettings } from '../lib/settings.jsx';
 import {
-  Async, Avatar, Badge, Empty, Field, FormModal, FormSection, Input, LevelSelect, PageHeader, SearchInput, StreamSelect,
+  Async, Avatar, Badge, Empty, Field, FilterChips, FormModal, FormSection, Input, LevelSelect, PageHeader, SearchInput, StreamSelect,
   useAction, useDebounced, useFetch,
 } from '../components/ui.jsx';
 import { Icon } from '../components/icons.jsx';
@@ -15,11 +16,13 @@ export default function Students() {
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [level, setLevel] = useState('');
+  const [kind, setKind] = useState(''); // '' | 'student' | 'child'
+  const { settings } = useSettings();
   const debounced = useDebounced(search.trim());
-  const state = useFetch(`/students${qs({ search: debounced, level })}`);
+  const state = useFetch(`/students${qs({ search: debounced, level, kind })}`);
   const [editing, setEditing] = useState(null); // {} = nouveau
   const navigate = useNavigate();
-  const filtering = !!(debounced || level);
+  const filtering = !!(debounced || level || kind);
 
   // Liens directs : ?new=1 (nouvel élève) et ?open=ID (fiche depuis la recherche globale)
   useEffect(() => {
@@ -38,6 +41,17 @@ export default function Students() {
       <div className="toolbar">
         <SearchInput value={search} onChange={setSearch} placeholder={t('search.hint')} />
         <LevelSelect value={level} onChange={setLevel} allowEmpty="all" />
+        {settings.creche_enabled && (
+          <FilterChips
+            value={kind}
+            onChange={setKind}
+            options={[
+              ['', t('common.all')],
+              ['student', t('child.filterStudents')],
+              ['child', t('child.filterChildren')],
+            ]}
+          />
+        )}
       </div>
       <Async state={state}>
         {(rows) =>
@@ -48,7 +62,7 @@ export default function Students() {
                   <tr>
                     <th>{t('rk.student')}</th>
                     <th>{t('student.level')}</th>
-                    <th className="hide-sm">{t('student.school')}</th>
+                    <th className="hide-sm">{t('child.schoolOrAge')}</th>
                     <th className="hide-sm">{t('student.parentPhone')}</th>
                     <th className="hide-sm">{t('student.groups')}</th>
                     <th />
@@ -62,8 +76,13 @@ export default function Students() {
                           <Avatar person={s} />
                           <div>
                             <strong>{name(s)}</strong>
-                            <div className="muted small" dir="ltr">@{s.username}</div>
+                            {isChild(s.level) ? (
+                              <div className="muted small">{t('child.badge')}</div>
+                            ) : (
+                              <div className="muted small" dir="ltr">@{s.username}</div>
+                            )}
                           </div>
+                          {s.health_notes && <HealthBadge text={s.health_notes} />}
                           {!s.active && <Badge>{t('common.inactive')}</Badge>}
                         </div>
                       </td>
@@ -71,7 +90,7 @@ export default function Students() {
                         <Badge tone="blue">{s.level}</Badge>
                         {s.stream && <div className="muted small">{streamLabel(s.stream, lang)}</div>}
                       </td>
-                      <td className="hide-sm">{s.school || '—'}</td>
+                      <td className="hide-sm">{isChild(s.level) ? fmtAge(s.birth_date, t) : s.school || '—'}</td>
                       <td className="hide-sm" dir="ltr">{s.parent_phone || '—'}</td>
                       <td className="hide-sm">{s.groups_count}</td>
                       <td className="row-actions">
@@ -106,8 +125,8 @@ export default function Students() {
           onSaved={(c) => {
             setEditing(null);
             state.reload();
-            // Nouvel élève : on ouvre sa fiche (les identifiants s'y affichent une seule fois)
-            if (c?.password) navigate(`/students/${c.id}`, { state: { creds: c } });
+            // Nouvel élève : on ouvre sa fiche (les identifiants s'y affichent une seule fois ; pas d'identifiants pour un enfant)
+            if (c?.id) navigate(`/students/${c.id}`, { state: { creds: c.password ? c : null } });
           }}
         />
       )}
@@ -123,6 +142,7 @@ export function StudentForm({ student, onClose, onSaved }) {
   const [groupIds, setGroupIds] = useState([]);
   const { run, busy } = useAction();
   const p = { form, setForm };
+  const child = isChild(form.level); // enfant de crèche : formulaire adapté
 
   const submit = async () => {
     const body = { ...form, group_ids: groupIds };
@@ -131,38 +151,58 @@ export function StudentForm({ student, onClose, onSaved }) {
     if (r) onSaved(isNew ? r : { id: student.id });
   };
 
-  const matching = groups.data?.filter((g) => g.active && (!form.level || !g.level || g.level === form.level)) || [];
+  // Groupes proposés : ceux du niveau choisi, ou sans niveau (ex. option « Cantine » pour la crèche)
+  const matching =
+    groups.data?.filter((g) => g.active && (!form.level || !g.level || g.level === form.level)) || [];
 
   return (
-    <FormModal title={isNew ? t('student.new') : t('student.edit')} onClose={onClose} onSubmit={submit} busy={busy} wide>
+    <FormModal title={isNew ? (child ? t('child.new') : t('student.new')) : child ? t('child.edit') : t('student.edit')} onClose={onClose} onSubmit={submit} busy={busy} wide>
+      <FormSection>{t('student.sectionSchool')}</FormSection>
+      <Field label={t('student.level')} required full>
+        <LevelSelect value={form.level} onChange={(v) => setForm({ ...form, level: v })} required />
+      </Field>
+      {!child && isSecondary(form.level) && (
+        <Field label={t('student.stream')}>
+          <StreamSelect value={form.stream} onChange={(v) => setForm({ ...form, stream: v })} />
+        </Field>
+      )}
+      {!child && <Input label={t('student.school')} name="school" full={!isSecondary(form.level)} {...p} />}
+
       <FormSection>{t('student.sectionIdentity')}</FormSection>
       <Input label={t('person.lastName')} name="last_name" required autoFocus {...p} />
       <Input label={t('person.firstName')} name="first_name" required {...p} />
       <Input label={t('person.lastNameAr')} name="last_name_ar" dir="rtl" {...p} />
       <Input label={t('person.firstNameAr')} name="first_name_ar" dir="rtl" {...p} />
-      <Input label={t('person.phone')} name="phone" type="tel" dir="ltr" inputMode="tel" placeholder="0X XX XX XX XX" {...p} />
-      <Input label={t('student.birthDate')} name="birth_date" type="date" {...p} />
-
-      <FormSection>{t('student.sectionSchool')}</FormSection>
-      <Field label={t('student.level')} required>
-        <LevelSelect value={form.level} onChange={(v) => setForm({ ...form, level: v })} required />
-      </Field>
-      {isSecondary(form.level) ? (
-        <Field label={t('student.stream')}>
-          <StreamSelect value={form.stream} onChange={(v) => setForm({ ...form, stream: v })} />
-        </Field>
-      ) : (
-        <Input label={t('student.school')} name="school" {...p} />
-      )}
-      {isSecondary(form.level) && <Input label={t('student.school')} name="school" full {...p} />}
+      <Input
+        label={t('student.birthDate')}
+        name="birth_date"
+        type="date"
+        required={child}
+        hint={child && form.birth_date ? fmtAge(form.birth_date, t) : null}
+        full={child}
+        {...p}
+      />
+      {!child && <Input label={t('person.phone')} name="phone" type="tel" dir="ltr" inputMode="tel" placeholder="0X XX XX XX XX" {...p} />}
 
       <FormSection>{t('student.sectionParent')}</FormSection>
-      <Input label={t('student.parentName')} name="parent_name" {...p} />
-      <Input label={t('student.parentPhone')} name="parent_phone" type="tel" dir="ltr" inputMode="tel" placeholder="0X XX XX XX XX" {...p} />
+      <Input label={t('student.parentName')} name="parent_name" required={child} {...p} />
+      <Input label={t('student.parentPhone')} name="parent_phone" type="tel" dir="ltr" inputMode="tel" placeholder="0X XX XX XX XX" required={child} {...p} />
+
+      {child && (
+        <>
+          <FormSection>{t('child.sectionSafety')}</FormSection>
+          <Field label={t('child.health')} full hint={t('child.healthHint')}>
+            <textarea rows={2} value={form.health_notes ?? ''} onChange={(e) => setForm({ ...form, health_notes: e.target.value })} placeholder={t('child.healthPh')} />
+          </Field>
+          <Field label={t('child.pickup')} full hint={t('child.pickupHint')}>
+            <textarea rows={2} value={form.pickup_persons ?? ''} onChange={(e) => setForm({ ...form, pickup_persons: e.target.value })} placeholder={t('child.pickupPh')} />
+          </Field>
+        </>
+      )}
 
       {isNew && form.level && matching.length > 0 && (
         <>
-          <FormSection>{t('student.enroll')}</FormSection>
+          <FormSection>{child ? t('child.enroll') : t('student.enroll')}</FormSection>
           <div className="pick-list field-full">
             {matching.map((g) => (
               <label key={g.id} className={`pick ${groupIds.includes(g.id) ? 'on' : ''}`} style={{ '--c': g.color }}>
@@ -178,10 +218,17 @@ export function StudentForm({ student, onClose, onSaved }) {
       )}
 
       <FormSection>{t('student.sectionAccount')}</FormSection>
-      <Input label={t('person.username')} name="username" dir="ltr" hint={isNew ? t('person.passwordHint') : null} {...p} />
-      {isNew ? (
-        <Input label={t('person.password')} name="password" dir="ltr" hint={t('person.passwordHint')} {...p} />
+      {child ? (
+        <div className="field-full muted small child-account-note">
+          <Icon name="info" size={15} /> {t('child.noAccount')}
+        </div>
       ) : (
+        <>
+          <Input label={t('person.username')} name="username" dir="ltr" hint={isNew ? t('person.passwordHint') : null} {...p} />
+          {isNew && <Input label={t('person.password')} name="password" dir="ltr" hint={t('person.passwordHint')} {...p} />}
+        </>
+      )}
+      {!isNew && (
         <Field label={t('common.active')}>
           <select value={form.active ? 1 : 0} onChange={(e) => setForm({ ...form, active: e.target.value === '1' })}>
             <option value={1}>{t('common.yes')}</option>
@@ -193,5 +240,15 @@ export function StudentForm({ student, onClose, onSaved }) {
         <textarea rows={2} value={form.notes ?? ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
       </Field>
     </FormModal>
+  );
+}
+
+/** Pastille rouge « Santé » (allergie, traitement…) avec le détail au survol. */
+export function HealthBadge({ text, full }) {
+  const { t } = useI18n();
+  return (
+    <span className={`health-badge ${full ? 'health-badge-full' : ''}`} title={text}>
+      <Icon name="alert" size={13} /> {full ? text : t('child.healthShort')}
+    </span>
   );
 }

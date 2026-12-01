@@ -45,7 +45,7 @@ r.get('/:id', auth(), (req, res) => {
   if (canManageGroup(req.user, group.id)) {
     group.students = q.all(
       `SELECT u.id, u.first_name, u.last_name, u.first_name_ar, u.last_name_ar, u.phone, s.level, s.stream,
-              s.parent_phone, e.discount, e.enrolled_at
+              s.parent_phone, e.discount, e.enrolled_at, s.birth_date, s.health_notes, s.pickup_persons, u.can_login
        FROM enrollments e JOIN users u ON u.id = e.student_id JOIN students s ON s.user_id = u.id
        WHERE e.group_id = ? AND e.active = 1 ORDER BY u.last_name, u.first_name`,
       group.id,

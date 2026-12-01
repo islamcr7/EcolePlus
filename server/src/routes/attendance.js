@@ -11,8 +11,8 @@ r.get('/group/:groupId', auth('admin', 'teacher'), (req, res) => {
   const date = req.query.date || new Date().toLocaleString('sv-SE').slice(0, 10);
   const session = q.get('SELECT * FROM sessions WHERE group_id = ? AND date = ?', req.params.groupId, date) || null;
   const students = q.all(
-    `SELECT u.id, u.first_name, u.last_name, u.first_name_ar, u.last_name_ar, a.status
-     FROM enrollments e JOIN users u ON u.id = e.student_id
+    `SELECT u.id, u.first_name, u.last_name, u.first_name_ar, u.last_name_ar, a.status, s.health_notes
+     FROM enrollments e JOIN users u ON u.id = e.student_id JOIN students s ON s.user_id = u.id
      LEFT JOIN attendance a ON a.student_id = u.id AND a.session_id = ?
      WHERE e.group_id = ? AND e.active = 1 ORDER BY u.last_name, u.first_name`,
     session?.id ?? -1,

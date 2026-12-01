@@ -32,11 +32,13 @@ export function seed() {
       ['en', 'Anglais', 'اللغة الإنجليزية', '#ea580c'],
       ['ar', 'Arabe', 'اللغة العربية', '#0d9488'],
       ['philo', 'Philosophie', 'الفلسفة', '#92400e'],
+      ['creche', 'Crèche', 'الحضانة', '#0891b2'],
     ])
       subj[key] = Number(q.run('INSERT INTO subjects (name_fr, name_ar, color) VALUES (?, ?, ?)', fr, ar, color).lastInsertRowid);
 
     // Salles
     const room = [1, 2, 3, 4].map((n) => Number(q.run('INSERT INTO rooms (name, capacity) VALUES (?, ?)', `Salle ${n}`, n === 4 ? 30 : 20).lastInsertRowid));
+    room.push(Number(q.run('INSERT INTO rooms (name, capacity) VALUES (?, ?)', 'Espace crèche', 15).lastInsertRowid));
 
     // Enseignants
     const teacher = (username, first, last, firstAr, lastAr, specialty, share) => {
@@ -48,6 +50,7 @@ export function seed() {
     const tPhys = teacher('s.haddad', 'Samira', 'Haddad', 'سميرة', 'حداد', 'Physique', 60);
     const tFr = teacher('n.meziane', 'Nadia', 'Meziane', 'نادية', 'مزيان', 'Français', 50);
     const tEn = teacher('y.boudiaf', 'Yacine', 'Boudiaf', 'ياسين', 'بوضياف', 'Anglais', 50);
+    const tCreche = teacher('f.amrani', 'Fatima', 'Amrani', 'فاطمة', 'عمراني', 'Éducatrice petite enfance', 40);
 
     // Groupes : [clé, nom, matière, prof, niveau, filière, tarif, capacité, salle, créneaux [jour, début, fin]]
     // Jours : 0 = dimanche ... 5 = vendredi, 6 = samedi
@@ -59,6 +62,9 @@ export function seed() {
       ['fr4am', 'Français BEM', subj.fr, tFr, '4AM', null, 1500, 20, room[2], [[6, '11:00', '12:30']]],
       ['en3as', 'Anglais BAC', subj.en, tEn, '3AS', null, 2000, 25, room[3], [[5, '14:00', '15:30']]],
       ['enAdult', 'Anglais conversation (adultes)', subj.en, tEn, 'ADULT', null, 2500, 15, room[3], [[0, '18:00', '19:30'], [2, '18:00', '19:30']]],
+      // Section crèche : journée du dimanche au jeudi ; la cantine est une option facturée comme un groupe
+      ['crecheG', 'Crèche — Section des Grands (3-4 ans)', subj.creche, tCreche, 'CRG', null, 8000, 15, room[4], [0, 1, 2, 3, 4].map((d) => [d, '08:00', '16:30'])],
+      ['cantine', 'Cantine (option crèche)', subj.creche, null, null, null, 2500, null, null, []],
     ]) {
       const id = Number(
         q.run(
@@ -100,6 +106,29 @@ export function seed() {
       studentIds[username] = { id, groups: groupKeys, enrolled };
     }
 
+    // Enfants de la section crèche : pas de compte de connexion, date de naissance, santé, personnes autorisées
+    const ago = (years, months) => iso(new Date(now.getFullYear() - years, now.getMonth() - months, 12));
+    for (const [username, first, last, firstAr, lastAr, birth, parent, phone, health, pickup, groupKeys] of [
+      ['nour.benmoussa', 'Nour', 'Benmoussa', 'نور', 'بن موسى', ago(3, 4), 'Amina Benmoussa (mère)', '0550123456', null,
+        'Mère (Amina) · Père (Karim) · Grand-mère (Fatiha Benmoussa, 0550 98 76 54)', ['crecheG', 'cantine']],
+      ['ilyes.djebbar', 'Ilyes', 'Djebbar', 'إلياس', 'جبار', ago(3, 9), 'Sofiane Djebbar (père)', '0661445566',
+        'Allergie aux arachides : aucune cacahuète ni pâte à tartiner aux noisettes.', 'Père (Sofiane) · Mère (Lamia)', ['crecheG', 'cantine']],
+      ['maria.aitali', 'Maria', 'Ait Ali', 'ماريا', 'آيت علي', ago(4, 1), 'Nadia Ait Ali (mère)', '0770889900',
+        'Asthme léger : Ventoline dans le sac (autorisation signée des parents).', 'Mère (Nadia) · Tante (Samia Ait Ali, 0770 11 22 33)', ['crecheG']],
+    ]) {
+      const id = user('student', username, first, last, firstAr, lastAr, null);
+      q.run('UPDATE users SET can_login = 0 WHERE id = ?', id);
+      q.run(
+        'INSERT INTO students (user_id, level, birth_date, parent_name, parent_phone, health_notes, pickup_persons) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        id, 'CRG', birth, parent, phone, health, pickup,
+      );
+      for (const k of groupKeys)
+        q.run('INSERT INTO enrollments (group_id, student_id, enrolled_at) VALUES (?, ?, ?)', groups[k].id, id, `${schoolStart}-05`);
+      studentIds[username] = { id, groups: groupKeys, enrolled: schoolStart };
+    }
+    q.run("INSERT INTO settings (key, value) VALUES ('creche_enabled', '1')");
+
+
     // Paiements : tous les mois passés réglés (sauf quelques oublis réalistes), ce mois-ci une partie seulement.
     const thisMonth = iso(now).slice(0, 7);
     let n = 0;
@@ -121,7 +150,7 @@ export function seed() {
           if (m === second && (username === 'adam.zerrouki' || (username === 'yanis.belkacem' && k === 'en3as'))) continue;
           pay(s.id, k, m, fee, n % 3 === 0 ? 'baridimob' : 'cash');
         }
-        if (['amine.saidi', 'rayan.hamidi', 'meriem.bouzid'].includes(username)) pay(s.id, k, thisMonth, fee, 'cash');
+        if (['amine.saidi', 'rayan.hamidi', 'meriem.bouzid', 'nour.benmoussa'].includes(username)) pay(s.id, k, thisMonth, fee, 'cash');
         if (username === 'sara.mansouri' && k === 'phys3as') pay(s.id, k, thisMonth, 1500, 'ccp');
       }
 

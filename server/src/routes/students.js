@@ -4,26 +4,36 @@ import { auth, HttpError } from '../auth.js';
 import { blockInDemo } from '../demo.js';
 import { createUser, updateUser, resetPassword, USER_COLS } from '../users.js';
 import { currentMonth, monthTimeline, schoolYearOf } from '../months.js';
+import { CRECHE_LEVELS, isChildLevel } from '../levels.js';
 
 const r = Router();
 r.use(auth('admin'));
 
-const STUDENT_COLS = `${USER_COLS}, s.level, s.stream, s.school, s.birth_date, s.parent_name, s.parent_phone, s.notes`;
+const STUDENT_COLS = `${USER_COLS}, u.can_login, s.level, s.stream, s.school, s.birth_date, s.parent_name, s.parent_phone, s.notes,
+  s.health_notes, s.pickup_persons`;
+
+// SQL : vrai si l'élève est un enfant de la section crèche
+const IS_CHILD_SQL = `s.level IN (${CRECHE_LEVELS.map((l) => `'${l}'`).join(', ')})`;
 
 r.get('/', (req, res) => {
   const search = `%${(req.query.search || '').trim()}%`;
   const level = req.query.level || '';
+  // kind = child (enfants de crèche) | student (élèves) | vide (tous)
+  const kind = ['child', 'student'].includes(req.query.kind) ? req.query.kind : null;
   res.json(
     q.all(
       `SELECT ${STUDENT_COLS},
          (SELECT COUNT(*) FROM enrollments e WHERE e.student_id = u.id AND e.active = 1) AS groups_count
        FROM users u JOIN students s ON s.user_id = u.id
        WHERE (? IS NULL OR s.level = ?)
+         AND (? IS NULL OR (CASE WHEN ${IS_CHILD_SQL} THEN 'child' ELSE 'student' END) = ?)
          AND (u.first_name || ' ' || u.last_name || ' ' || IFNULL(u.first_name_ar, '') || ' ' || IFNULL(u.last_name_ar, '')
               || ' ' || IFNULL(u.phone, '') || ' ' || IFNULL(s.parent_phone, '') || ' ' || u.username) LIKE ?
        ORDER BY u.last_name, u.first_name`,
       level || '',
       level || '',
+      kind,
+      kind,
       search,
     ),
   );
@@ -177,32 +187,60 @@ r.get('/:id', (req, res) => {
   res.json(student);
 });
 
-const studentValues = (b) => [b.level, b.stream, b.school, b.birth_date, b.parent_name, b.parent_phone, b.notes];
+const studentValues = (b) => {
+  const child = isChildLevel(b.level);
+  return [
+    b.level,
+    child ? null : b.stream,
+    child ? null : b.school,
+    b.birth_date,
+    b.parent_name,
+    b.parent_phone,
+    b.notes,
+    b.health_notes,
+    b.pickup_persons,
+  ];
+};
+
+/** Un enfant de crèche doit avoir une date de naissance et un téléphone de parent. */
+function validate(b) {
+  if (!b.level) throw new HttpError(400, 'level_required');
+  if (isChildLevel(b.level)) {
+    if (!b.birth_date) throw new HttpError(400, 'birth_date_required');
+    if (!String(b.parent_phone || '').trim()) throw new HttpError(400, 'parent_phone_required');
+  }
+}
 
 r.post('/', (req, res) => {
   const b = req.body || {};
-  if (!b.level) throw new HttpError(400, 'level_required');
+  validate(b);
+  const child = isChildLevel(b.level);
   const created = tx(() => {
     const user = createUser('student', b);
+    // Enfant de crèche : pas de compte de connexion (identifiant interne seulement)
+    if (child) q.run('UPDATE users SET can_login = 0 WHERE id = ?', user.id);
     q.run(
-      `INSERT INTO students (user_id, level, stream, school, birth_date, parent_name, parent_phone, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO students (user_id, level, stream, school, birth_date, parent_name, parent_phone, notes, health_notes, pickup_persons)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       user.id,
       ...studentValues(b),
     );
     for (const groupId of b.group_ids || []) q.run('INSERT INTO enrollments (group_id, student_id) VALUES (?, ?)', groupId, user.id);
-    return user;
+    return child ? { id: user.id, child: true } : user;
   });
   res.status(201).json(created);
 });
 
 r.put('/:id', (req, res) => {
   const b = req.body || {};
-  if (!b.level) throw new HttpError(400, 'level_required');
+  validate(b);
   tx(() => {
     updateUser(req.params.id, b);
+    // Passage élève ↔ enfant : la connexion suit le niveau
+    q.run('UPDATE users SET can_login = ? WHERE id = ?', isChildLevel(b.level) ? 0 : 1, req.params.id);
     q.run(
-      `UPDATE students SET level = ?, stream = ?, school = ?, birth_date = ?, parent_name = ?, parent_phone = ?, notes = ?
+      `UPDATE students SET level = ?, stream = ?, school = ?, birth_date = ?, parent_name = ?, parent_phone = ?, notes = ?,
+         health_notes = ?, pickup_persons = ?
        WHERE user_id = ?`,
       ...studentValues(b),
       req.params.id,
@@ -216,7 +254,11 @@ r.delete('/:id', (req, res) => {
   res.json({ ok: true });
 });
 
-r.post('/:id/reset-password', blockInDemo, (req, res) => res.json({ password: resetPassword(req.params.id) }));
+r.post('/:id/reset-password', blockInDemo, (req, res) => {
+  const u = q.get('SELECT can_login FROM users WHERE id = ?', req.params.id);
+  if (u && !u.can_login) throw new HttpError(400, 'child_no_account');
+  res.json({ password: resetPassword(req.params.id) });
+});
 
 // Inscription à un groupe (ou réactivation)
 r.post('/:id/enrollments', (req, res) => {

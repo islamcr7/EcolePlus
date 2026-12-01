@@ -87,3 +87,20 @@ npm start
 
 Le serveur sert alors l'interface compilée et l'API sur le même port (`PORT`, 4000 par défaut).
 Sauvegardez régulièrement le dossier `server/data/`.
+
+## Section crèche / préscolaire (optionnelle)
+
+Activable dans **Paramètres › Fonctionnalités › Section crèche / préscolaire** (désactivée par défaut).
+
+- Nouveaux niveaux : Bébés (CRB), Moyens (CRM), Grands (CRG), Préscolaire (PRE). Un « enfant » est un élève
+  qui a l'un de ces niveaux : pas de compte de connexion, date de naissance et téléphone du parent obligatoires,
+  champs **Santé / allergies** (affichés en rouge sur la fiche, la liste du groupe et la feuille d'appel)
+  et **Personnes autorisées à récupérer l'enfant**.
+- Tout le reste est réutilisé : une section = un groupe, une option (cantine, transport…) = un groupe avec sa
+  mensualité, la présence = l'appel du groupe.
+- Base de données : 3 colonnes ajoutées automatiquement au démarrage (`users.can_login`, `students.health_notes`,
+  `students.pickup_persons`). Rien n'est supprimé : l'ancienne version du code fonctionne avec la base migrée.
+
+**Revenir en arrière** : désactiver l'option dans Paramètres suffit à tout masquer. Pour revenir au code
+d'avant : `git checkout avant-creche` (étiquette posée avant ces changements). Une copie de la base d'avant
+la migration est dans `server/data/backups/`.

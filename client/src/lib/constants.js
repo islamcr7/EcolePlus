@@ -34,6 +34,19 @@ export const LEVEL_GROUPS = [
     ],
   },
   {
+    // Section crèche / préscolaire : visible seulement si activée dans Paramètres
+    key: 'creche',
+    fr: 'Crèche / Préscolaire',
+    ar: 'الحضانة / التحضيري',
+    feature: 'creche_enabled',
+    levels: [
+      ['CRB', 'Bébés (moins de 18 mois)', 'الرضّع (أقل من 18 شهراً)'],
+      ['CRM', 'Moyens (18 mois – 3 ans)', 'المتوسطون (18 شهراً – 3 سنوات)'],
+      ['CRG', 'Grands (3 – 4 ans)', 'الكبار (3 – 4 سنوات)'],
+      ['PRE', 'Préscolaire (5 ans)', 'التحضيري (5 سنوات)'],
+    ],
+  },
+  {
     key: 'autre',
     fr: 'Autres',
     ar: 'أخرى',
@@ -79,3 +92,7 @@ export const DAYS = {
 export const PAYMENT_METHODS = ['cash', 'ccp', 'baridimob', 'transfer'];
 export const ATTENDANCE_STATUSES = ['present', 'absent', 'late', 'excused'];
 export const REMARK_KINDS = ['positive', 'warning', 'info'];
+
+// Enfant de crèche : pas de compte de connexion, date de naissance et parent obligatoires
+export const CRECHE_LEVELS = ['CRB', 'CRM', 'CRG', 'PRE'];
+export const isChild = (level) => CRECHE_LEVELS.includes(level);

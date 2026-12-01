@@ -5,6 +5,7 @@ import { useI18n } from '../lib/i18n.jsx';
 import { LEVEL_GROUPS, STREAMS, DAYS } from '../lib/constants.js';
 import { initials } from '../lib/format.js';
 import { Icon } from './icons.jsx';
+import { useSettings } from '../lib/settings.jsx';
 
 /** Charge une ressource de l'API ; `reload()` pour rafraîchir. */
 export function useFetch(path, deps = []) {
@@ -350,10 +351,13 @@ export function Input({ label, form, setForm, name, type = 'text', full, hint, d
 
 export function LevelSelect({ value, onChange, allowEmpty, required }) {
   const { lang, t } = useI18n();
+  const { settings } = useSettings();
+  // Un bloc lié à une fonctionnalité désactivée reste caché, sauf s'il contient la valeur actuelle
+  const visible = LEVEL_GROUPS.filter((g) => !g.feature || settings[g.feature] || g.levels.some(([code]) => code === value));
   return (
     <select value={value || ''} onChange={(e) => onChange(e.target.value)} required={required}>
       {allowEmpty !== false && <option value="">{allowEmpty === 'all' ? t('common.all') : t('common.none')}</option>}
-      {LEVEL_GROUPS.map((g) => (
+      {visible.map((g) => (
         <optgroup key={g.key} label={lang === 'ar' ? g.ar : g.fr}>
           {g.levels.map(([code, fr, ar]) => (
             <option key={code} value={code}>

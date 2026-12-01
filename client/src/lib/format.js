@@ -53,3 +53,17 @@ export const fmtSchoolYear = (y) => `⁦${y}–${y + 1}⁩`;
 
 /** Créneau « 09:00–11:00 », isolé pour ne pas s'afficher « 11:00–09:00 » en arabe. */
 export const fmtRange = (start, end) => `⁦${start}–${end}⁩`;
+
+/** Âge à partir d'une date de naissance : « 3 ans 4 mois », « 8 mois ». */
+export const fmtAge = (birth, t) => {
+  if (!birth) return '';
+  const b = new Date(`${birth}T00:00:00`);
+  const now = new Date();
+  let months = (now.getFullYear() - b.getFullYear()) * 12 + now.getMonth() - b.getMonth();
+  if (now.getDate() < b.getDate()) months -= 1;
+  if (months < 0) return '';
+  const y = Math.floor(months / 12);
+  const m = months % 12;
+  if (!y) return t('age.months', { n: m });
+  return m ? `${t('age.years', { n: y })} ${t('age.months', { n: m })}` : t('age.years', { n: y });
+};

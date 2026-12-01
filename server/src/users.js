@@ -42,7 +42,7 @@ export function weakAccounts() {
   if (process.env.DEMO === '1') return []; // démo publique : mots de passe connus volontairement
   if (!weakCache)
     weakCache = q
-      .all('SELECT id, username, role, first_name, last_name, first_name_ar, last_name_ar, password_hash FROM users WHERE active = 1')
+      .all('SELECT id, username, role, first_name, last_name, first_name_ar, last_name_ar, password_hash FROM users WHERE active = 1 AND can_login = 1')
       .filter((u) => checkPassword(DEMO_PASSWORDS[u.role], u.password_hash))
       .map(({ password_hash, ...u }) => u);
   return weakCache;

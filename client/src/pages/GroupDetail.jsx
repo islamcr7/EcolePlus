@@ -4,13 +4,14 @@ import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { useSettings } from '../lib/settings.jsx';
 import { useI18n } from '../lib/i18n.jsx';
-import { ATTENDANCE_STATUSES, streamLabel } from '../lib/constants.js';
-import { fmtDA, fmtDate, todayISO, fmtRange } from '../lib/format.js';
+import { ATTENDANCE_STATUSES, isChild, streamLabel } from '../lib/constants.js';
+import { fmtAge, fmtDA, fmtDate, todayISO, fmtRange } from '../lib/format.js';
 import { Async, Avatar, Badge, Card, ConfirmButton, DayName, Empty, Field, FormModal, Input, PageHeader, SubjectTag, Tabs, useAction, useFetch } from '../components/ui.jsx';
 import { Icon } from '../components/icons.jsx';
 import { GroupForm } from './Groups.jsx';
 import { MaterialForm, MaterialList } from './Materials.jsx';
 import { RemarkForm, RemarkList } from './Remarks.jsx';
+import { HealthBadge } from './Students.jsx';
 
 export default function GroupDetail() {
   const { id } = useParams();
@@ -104,19 +105,22 @@ function StudentsTab({ group, reload }) {
                 <td>
                   <div className="person">
                     <Avatar person={s} size={32} />
-                    <strong>{name(s)}</strong>
+                    {isAdmin ? <Link to={`/students/${s.id}`}><strong>{name(s)}</strong></Link> : <strong>{name(s)}</strong>}
+                    {s.health_notes && <HealthBadge text={s.health_notes} />}
                   </div>
                 </td>
-                <td>{s.level}</td>
+                <td>{isChild(s.level) ? fmtAge(s.birth_date, t) : s.level}</td>
                 <td className="hide-sm">{s.parent_phone ? <a href={`tel:${s.parent_phone}`} dir="ltr">{s.parent_phone}</a> : '—'}</td>
                 {isAdmin && <td>{s.discount ? fmtDA(s.discount, t) : '—'}</td>}
                 <td className="row-actions">
                   <button className="btn btn-ghost btn-sm" onClick={() => setRemarkFor(s)}>
                     <Icon name="note" size={16} /> {t('rk.new')}
                   </button>
-                  <Link className="btn btn-ghost btn-sm" to={`/messages/${s.id}`}>
-                    <Icon name="chat" size={16} />
-                  </Link>
+                  {s.can_login !== 0 && (
+                    <Link className="btn btn-ghost btn-sm" to={`/messages/${s.id}`}>
+                      <Icon name="chat" size={16} />
+                    </Link>
+                  )}
                   {isAdmin && (
                     <ConfirmButton onConfirm={async () => (await run(() => api.del(`/students/${s.id}/enrollments/${group.id}`))) && reload()}>
                       {t('student.unenroll')}
@@ -209,6 +213,7 @@ function AttendanceTab({ group }) {
                     <li key={s.id}>
                       <span className="person">
                         <Avatar person={s} size={30} /> {name(s)}
+                        {s.health_notes && <HealthBadge text={s.health_notes} />}
                       </span>
                       <span className="seg">
                         {ATTENDANCE_STATUSES.map((st) => (

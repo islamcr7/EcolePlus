@@ -19,7 +19,7 @@ r.post('/login', (req, res) => {
   }
 
   const user = q.get('SELECT * FROM users WHERE username = ?', name);
-  if (!user || !user.active || !checkPassword(String(password || ''), user.password_hash)) {
+  if (!user || !user.active || !user.can_login || !checkPassword(String(password || ''), user.password_hash)) {
     recordFailure(req.ip, name);
     throw new HttpError(401, 'invalid_credentials');
   }

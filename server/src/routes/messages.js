@@ -12,7 +12,7 @@ r.use(auth());
  *  - élève : l'administration + les enseignants de ses groupes
  */
 function contactsSql(user) {
-  const base = 'SELECT u.id, u.first_name, u.last_name, u.first_name_ar, u.last_name_ar, u.role FROM users u WHERE u.active = 1 AND u.id != ?';
+  const base = 'SELECT u.id, u.first_name, u.last_name, u.first_name_ar, u.last_name_ar, u.role FROM users u WHERE u.active = 1 AND u.can_login = 1 AND u.id != ?';
   if (user.role === 'admin') return [`${base} ORDER BY u.role, u.last_name`, [user.id]];
   if (user.role === 'teacher')
     return [

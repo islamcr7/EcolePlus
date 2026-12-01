@@ -20,6 +20,16 @@ export const db = new DatabaseSync(DB_FILE);
 db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
 db.exec(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
 
+// Migrations : colonnes ajoutées après la création initiale (CREATE TABLE IF NOT EXISTS ne les ajoute pas).
+// Ajout seulement, jamais de suppression : une ancienne version du code fonctionne toujours avec la base migrée.
+function ensureColumn(table, column, definition) {
+  const exists = db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
+  if (!exists) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+}
+ensureColumn('users', 'can_login', 'INTEGER NOT NULL DEFAULT 1'); // 0 = enfant de crèche (pas de compte)
+ensureColumn('students', 'health_notes', 'TEXT'); // allergies, traitements…
+ensureColumn('students', 'pickup_persons', 'TEXT'); // personnes autorisées à récupérer l'enfant
+
 // node:sqlite refuse `undefined` et les booléens : on les normalise.
 // Les chaînes vides (champs de formulaire laissés vides) deviennent NULL :
 // dans les filtres SQL, utiliser `? IS NULL OR ...` plutôt que `? = ''`.

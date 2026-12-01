@@ -13,6 +13,7 @@ export default function Settings() {
       <SecurityCard />
       <Card title={t('settings.features')} className="settings-features">
         <FeatureToggle settingKey="grades_enabled" icon="chart" title={t('settings.gradesTitle')} hint={t('settings.gradesHint')} />
+        <FeatureToggle settingKey="creche_enabled" icon="users" title={t('settings.crecheTitle')} hint={t('settings.crecheHint')} />
       </Card>
       <div className="grid-2">
         <Card title={t('settings.subjects')}>
