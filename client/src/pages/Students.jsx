@@ -10,6 +10,7 @@ import {
   useAction, useDebounced, useFetch,
 } from '../components/ui.jsx';
 import { Icon } from '../components/icons.jsx';
+import GroupPicker from '../components/GroupPicker.jsx';
 
 export default function Students() {
   const { t, name, lang } = useI18n();
@@ -138,23 +139,20 @@ export function StudentForm({ student, onClose, onSaved }) {
   const { t } = useI18n();
   const isNew = !student.id;
   const [form, setForm] = useState({ ...student });
-  const groups = useFetch(isNew ? '/groups' : null);
-  const [groupIds, setGroupIds] = useState([]);
+  const [picked, setPicked] = useState([]); // [{ group, discount }]
+  const [picking, setPicking] = useState(false);
   const { run, busy } = useAction();
   const p = { form, setForm };
   const child = isChild(form.level); // enfant de crèche : formulaire adapté
 
   const submit = async () => {
-    const body = { ...form, group_ids: groupIds };
+    const body = { ...form, enrollments: picked.map((p) => ({ group_id: p.group.id, discount: p.discount })) };
     if (!isSecondary(form.level)) body.stream = null;
     const r = await run(() => (isNew ? api.post('/students', body) : api.put(`/students/${student.id}`, body)));
     if (r) onSaved(isNew ? r : { id: student.id });
   };
 
   // Groupes proposés : ceux du niveau choisi, ou sans niveau (ex. option « Cantine » pour la crèche)
-  const matching =
-    groups.data?.filter((g) => g.active && (!form.level || !g.level || g.level === form.level)) || [];
-
   return (
     <FormModal title={isNew ? (child ? t('child.new') : t('student.new')) : child ? t('child.edit') : t('student.edit')} onClose={onClose} onSubmit={submit} busy={busy} wide>
       <FormSection>{t('student.sectionSchool')}</FormSection>
@@ -200,20 +198,46 @@ export function StudentForm({ student, onClose, onSaved }) {
         </>
       )}
 
-      {isNew && form.level && matching.length > 0 && (
+      {isNew && (
         <>
           <FormSection>{child ? t('child.enroll') : t('student.enroll')}</FormSection>
-          <div className="pick-list field-full">
-            {matching.map((g) => (
-              <label key={g.id} className={`pick ${groupIds.includes(g.id) ? 'on' : ''}`} style={{ '--c': g.color }}>
-                <input type="checkbox" checked={groupIds.includes(g.id)} onChange={(e) => setGroupIds(e.target.checked ? [...groupIds, g.id] : groupIds.filter((x) => x !== g.id))} />
-                <span>
-                  <strong>{g.name}</strong>
-                  <span className="muted small"> · {fmtDA(g.monthly_fee, t)} {t('group.perMonth')}</span>
-                </span>
-              </label>
-            ))}
+          <div className="field-full picked-courses">
+            {picked.length ? (
+              <ul className="picked-list">
+                {picked.map(({ group, discount }) => (
+                  <li key={group.id} style={{ '--c': group.color }}>
+                    <span>
+                      <strong>{group.name}</strong>
+                      <span className="muted small">
+                        {' '}· {fmtDA(Math.max(0, group.monthly_fee - (Number(discount) || 0)), t)} {t('group.perMonth')}
+                        {Number(discount) > 0 && ` (−${fmtDA(discount, t)})`}
+                      </span>
+                    </span>
+                    <button type="button" className="icon-btn" onClick={() => setPicked(picked.filter((p) => p.group.id !== group.id))} aria-label={t('common.delete')}>
+                      <Icon name="x" size={15} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <span className="muted small">{form.level ? t('picker.noneYet') : t('picker.levelFirst')}</span>
+            )}
+            <button type="button" className="btn btn-ghost btn-sm" disabled={!form.level} onClick={() => setPicking(true)}>
+              <Icon name="search" size={15} /> {picked.length ? t('picker.change') : t('picker.open')}
+            </button>
           </div>
+          {picking && (
+            <GroupPicker
+              level={form.level}
+              initial={picked.map((p) => ({ group_id: p.group.id, discount: p.discount }))}
+              confirmLabel={t('picker.validate')}
+              onClose={() => setPicking(false)}
+              onConfirm={(chosen) => {
+                setPicked(chosen);
+                setPicking(false);
+              }}
+            />
+          )}
         </>
       )}
 

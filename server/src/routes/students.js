@@ -225,7 +225,17 @@ r.post('/', (req, res) => {
       user.id,
       ...studentValues(b),
     );
-    for (const groupId of b.group_ids || []) q.run('INSERT INTO enrollments (group_id, student_id) VALUES (?, ?)', groupId, user.id);
+    // Cours choisis à la création : [{ group_id, discount }] (ancien format group_ids accepté)
+    const enrollments = b.enrollments || (b.group_ids || []).map((group_id) => ({ group_id }));
+    for (const e of enrollments) {
+      const g = q.get(
+        'SELECT name, capacity, (SELECT COUNT(*) FROM enrollments WHERE group_id = g.id AND active = 1) AS n FROM class_groups g WHERE g.id = ?',
+        e.group_id,
+      );
+      if (!g) throw new HttpError(404, 'not_found');
+      if (g.capacity && g.n >= g.capacity) throw new HttpError(409, 'group_full');
+      q.run('INSERT INTO enrollments (group_id, student_id, discount) VALUES (?, ?, ?)', e.group_id, user.id, Math.max(0, Number(e.discount) || 0));
+    }
     return child ? { id: user.id, child: true } : user;
   });
   res.status(201).json(created);

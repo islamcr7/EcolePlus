@@ -10,6 +10,7 @@ import {
 } from '../components/ui.jsx';
 import { Icon } from '../components/icons.jsx';
 import { MarkUnpaidModal, PaymentForm, Receipt } from './Payments.jsx';
+import GroupPicker from '../components/GroupPicker.jsx';
 import { RemarkForm, RemarkList } from './Remarks.jsx';
 import { StudentForm } from './Students.jsx';
 
@@ -528,38 +529,54 @@ function PayAllModal({ student, course, onClose, onDone }) {
 }
 
 function EnrollForm({ student, courses, onDone }) {
-  const { t } = useI18n();
-  const groups = useFetch('/groups');
-  const [groupId, setGroupId] = useState('');
-  const [discount, setDiscount] = useState('');
-  const { run, busy } = useAction();
+  const { t, name } = useI18n();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const { error } = useI18n();
+  const enrolledIds = courses.filter((c) => c.active).map((c) => c.group_id);
+
+  // Inscription à plusieurs cours d'un coup : on continue même si l'un échoue (ex. groupe complet entre-temps)
+  const enroll = async (chosen) => {
+    setBusy(true);
+    const failed = [];
+    for (const { group, discount } of chosen) {
+      try {
+        await api.post(`/students/${student.id}/enrollments`, { group_id: group.id, discount });
+      } catch (e) {
+        failed.push(`${group.name} : ${error(e)}`);
+      }
+    }
+    setBusy(false);
+    const ok = chosen.length - failed.length;
+    if (ok) toast(t('picker.done', { n: ok }));
+    if (failed.length) toast(failed.join(' · '), 'error');
+    if (ok) {
+      setOpen(false);
+      onDone();
+    }
+  };
+
   return (
-    <form
-      className="card enroll-card"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (await run(() => api.post(`/students/${student.id}/enrollments`, { group_id: Number(groupId), discount }))) {
-          setGroupId('');
-          setDiscount('');
-          onDone();
-        }
-      }}
-    >
-      <span className="enroll-card-title"><Icon name="plus" size={16} /> {t('profile.enrollTitle')}</span>
-      <select value={groupId} onChange={(e) => setGroupId(e.target.value)} required aria-label={t('student.enroll')}>
-        <option value="">{t('student.enroll')}…</option>
-        {groups.data
-          ?.filter((g) => g.active && !courses.some((c) => c.active && c.group_id === g.id))
-          .sort((a, b) => (b.level === student.level) - (a.level === student.level))
-          .map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.name} ({g.level || '—'}) — {fmtDA(g.monthly_fee, t)}
-            </option>
-          ))}
-      </select>
-      <input type="number" min="0" step="1" inputMode="numeric" placeholder={t('student.discount')} value={discount} onChange={(e) => setDiscount(e.target.value)} />
-      <button className="btn btn-primary" disabled={busy || !groupId}>{t('common.add')}</button>
-    </form>
+    <div className="card enroll-card">
+      <span className="enroll-card-title">
+        <Icon name="plus" size={16} /> {t('profile.enrollTitle')}
+      </span>
+      <span className="muted small enroll-card-hint">{t('picker.cardHint')}</span>
+      <button className="btn btn-primary" onClick={() => setOpen(true)}>
+        <Icon name="search" size={16} /> {t('picker.open')}
+      </button>
+      {open && (
+        <GroupPicker
+          level={student.level}
+          enrolledIds={enrolledIds}
+          subtitle={name(student)}
+          busy={busy}
+          onClose={() => setOpen(false)}
+          onConfirm={enroll}
+        />
+      )}
+    </div>
   );
 }
 
