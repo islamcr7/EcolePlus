@@ -4,6 +4,7 @@ import { auth, HttpError } from '../auth.js';
 import { blockInDemo } from '../demo.js';
 import { createUser, updateUser, resetPassword, USER_COLS } from '../users.js';
 import { addMonths, currentMonth, isSummer, schoolYearOf } from '../months.js';
+import { assertMonth, normalizeMethod } from '../services/payments.js';
 
 const r = Router();
 
@@ -196,12 +197,11 @@ r.get('/:id/overview', auth('admin'), (req, res) => {
   });
 });
 
-const METHODS = ['cash', 'ccp', 'baridimob', 'transfer'];
 
 /** Enregistrer un versement à l'enseignant pour un mois donné. */
 r.post('/:id/payouts', auth('admin'), (req, res) => {
   const { month, amount, method, note } = req.body || {};
-  if (!/^\d{4}-\d{2}$/.test(month || '')) throw new HttpError(400, 'invalid_month');
+  assertMonth(month);
   if (!(Number(amount) > 0)) throw new HttpError(400, 'invalid_amount');
   if (!q.get('SELECT 1 FROM teachers WHERE user_id = ?', req.params.id)) throw new HttpError(404, 'not_found');
   const { lastInsertRowid } = q.run(
@@ -209,7 +209,7 @@ r.post('/:id/payouts', auth('admin'), (req, res) => {
     req.params.id,
     month,
     Math.round(Number(amount)),
-    METHODS.includes(method) ? method : 'cash',
+    normalizeMethod(method),
     note,
     req.user.id,
   );

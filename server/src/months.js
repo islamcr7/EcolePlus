@@ -37,3 +37,6 @@ export function monthTimeline({ year, start, due, active, payments, current = cu
   }
   return months;
 }
+
+/** Date du jour 'YYYY-MM-DD' (heure d'Alger, voir db.js). */
+export const today = () => new Date().toLocaleString('sv-SE').slice(0, 10);

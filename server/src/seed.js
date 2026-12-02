@@ -1,6 +1,7 @@
 // Données de démonstration (fictives) pour découvrir la plateforme.
 import { q, tx } from './db.js';
 import { hashPassword } from './users.js';
+import { insertPayment } from './services/payments.js';
 import { addMonths, currentMonth, schoolYearOf } from './months.js';
 
 const iso = (d) => d.toLocaleString('sv-SE').slice(0, 10);
@@ -170,15 +171,8 @@ export function seed() {
     // Paiements : tous les mois passés réglés (sauf quelques oublis réalistes), ce mois-ci une partie seulement.
     const thisMonth = iso(now).slice(0, 7);
     let n = 0;
-    const pay = (sid, gkey, month, amount, method) => {
-      const id = Number(
-        q.run(
-          'INSERT INTO payments (student_id, group_id, month, amount, method, recorded_by, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          sid, groups[gkey].id, month, amount, method, admin, `${month}-0${1 + (n++ % 8)} 10:00:00`,
-        ).lastInsertRowid,
-      );
-      q.run('UPDATE payments SET receipt_no = ? WHERE id = ?', `R${month.replace('-', '')}-${String(id).padStart(5, '0')}`, id);
-    };
+    const pay = (sid, gkey, month, amount, method) =>
+      insertPayment({ studentId: sid, groupId: groups[gkey].id, month, amount, method, recordedBy: admin, paidAt: `${month}-0${1 + (n++ % 8)} 10:00:00` });
     for (const [username, s] of Object.entries(studentIds))
       for (const k of s.groups) {
         const fee = groups[k].fee - (username === 'lina.kaci' && k === 'phys3as' ? 500 : 0);

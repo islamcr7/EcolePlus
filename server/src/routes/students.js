@@ -5,6 +5,7 @@ import { blockInDemo } from '../demo.js';
 import { createUser, updateUser, resetPassword, USER_COLS } from '../users.js';
 import { currentMonth, monthTimeline, schoolYearOf } from '../months.js';
 import { CRECHE_LEVELS, isChildLevel } from '../levels.js';
+import { enroll, setDiscount, unenroll } from '../services/enrollments.js';
 
 const r = Router();
 r.use(auth('admin'));
@@ -159,7 +160,7 @@ r.get('/:id', (req, res) => {
   const student = q.get(`SELECT ${STUDENT_COLS} FROM users u JOIN students s ON s.user_id = u.id WHERE u.id = ?`, req.params.id);
   if (!student) throw new HttpError(404, 'not_found');
   // Mensualités du mois courant par groupe, pour encaisser directement depuis la fiche.
-  const month = new Date().toLocaleString('sv-SE').slice(0, 7);
+  const month = currentMonth();
   student.month = month;
   student.enrollments = q.all(
     `SELECT e.id, e.group_id, e.discount, e.enrolled_at, g.name AS group_name, g.monthly_fee, g.level AS group_level,
@@ -227,15 +228,7 @@ r.post('/', (req, res) => {
     );
     // Cours choisis à la création : [{ group_id, discount }] (ancien format group_ids accepté)
     const enrollments = b.enrollments || (b.group_ids || []).map((group_id) => ({ group_id }));
-    for (const e of enrollments) {
-      const g = q.get(
-        'SELECT name, capacity, (SELECT COUNT(*) FROM enrollments WHERE group_id = g.id AND active = 1) AS n FROM class_groups g WHERE g.id = ?',
-        e.group_id,
-      );
-      if (!g) throw new HttpError(404, 'not_found');
-      if (g.capacity && g.n >= g.capacity) throw new HttpError(409, 'group_full');
-      q.run('INSERT INTO enrollments (group_id, student_id, discount) VALUES (?, ?, ?)', e.group_id, user.id, Math.max(0, Number(e.discount) || 0));
-    }
+    for (const e of enrollments) enroll(user.id, e.group_id, e.discount);
     return child ? { id: user.id, child: true } : user;
   });
   res.status(201).json(created);
@@ -270,33 +263,19 @@ r.post('/:id/reset-password', blockInDemo, (req, res) => {
   res.json({ password: resetPassword(req.params.id) });
 });
 
-// Inscription à un groupe (ou réactivation)
+// Inscription à un groupe (ou réinscription) : capacité et remise gérées par le service
 r.post('/:id/enrollments', (req, res) => {
-  const { group_id, discount } = req.body || {};
-  const group = q.get(
-    `SELECT g.capacity, (SELECT COUNT(*) FROM enrollments WHERE group_id = g.id AND active = 1) AS n
-     FROM class_groups g WHERE g.id = ?`,
-    group_id,
-  );
-  if (!group) throw new HttpError(404, 'not_found');
-  if (group.capacity && group.n >= group.capacity) throw new HttpError(409, 'group_full');
-  q.run(
-    `INSERT INTO enrollments (group_id, student_id, discount) VALUES (?, ?, ?)
-     ON CONFLICT (group_id, student_id) DO UPDATE SET active = 1, discount = excluded.discount, enrolled_at = date('now')`,
-    group_id,
-    req.params.id,
-    Number(discount) || 0,
-  );
+  enroll(Number(req.params.id), req.body?.group_id, req.body?.discount);
   res.json({ ok: true });
 });
 
 r.patch('/:id/enrollments/:groupId', (req, res) => {
-  q.run('UPDATE enrollments SET discount = ? WHERE student_id = ? AND group_id = ?', Number(req.body?.discount) || 0, req.params.id, req.params.groupId);
+  setDiscount(req.params.id, req.params.groupId, req.body?.discount);
   res.json({ ok: true });
 });
 
 r.delete('/:id/enrollments/:groupId', (req, res) => {
-  q.run('UPDATE enrollments SET active = 0 WHERE student_id = ? AND group_id = ?', req.params.id, req.params.groupId);
+  unenroll(req.params.id, req.params.groupId);
   res.json({ ok: true });
 });
 

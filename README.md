@@ -116,3 +116,25 @@ Activable dans **Paramètres › Fonctionnalités › Section crèche / préscol
 **Revenir en arrière** : désactiver l'option dans Paramètres suffit à tout masquer. Pour revenir au code
 d'avant : `git checkout avant-creche` (étiquette posée avant ces changements). Une copie de la base d'avant
 la migration est dans `server/data/backups/`.
+
+## Architecture et tests
+
+```
+server/src/
+  app.js            construction de l'application Express (utilisée par index.js et par les tests)
+  index.js          démarrage : données de démo éventuelles, puis écoute du port
+  services/         règles métier, en un seul endroit
+    payments.js     encaissement, n° de reçu, paiement de plusieurs mois, annulations tracées
+    enrollments.js  inscription, capacité des groupes, remise, désinscription
+  routes/           API HTTP : lecture de la requête → appel du service → réponse
+  months.js         dates et calcul des mois de l'année scolaire
+server/test/        tests automatisés (node:test), chacun sur sa propre base temporaire
+```
+
+Lancer les tests (34 tests : paiements, inscriptions, droits d'accès, crèche, calcul des mois) :
+
+```powershell
+npm --prefix server test
+```
+
+À lancer avant chaque mise en ligne : si un test échoue, ne pas déployer.

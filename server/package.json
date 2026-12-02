@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node --disable-warning=ExperimentalWarning --watch src/index.js --port 4000 --demo",
     "start": "node --disable-warning=ExperimentalWarning src/index.js",
-    "reset": "node --disable-warning=ExperimentalWarning src/reset.js"
+    "reset": "node --disable-warning=ExperimentalWarning src/reset.js",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.js\""
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

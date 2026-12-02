@@ -1,18 +1,18 @@
 import { Router } from 'express';
-import { q, tx } from '../db.js';
+import { q } from '../db.js';
 import { auth, HttpError } from '../auth.js';
+import { currentMonth } from '../months.js';
+import { cancelMonth, cancelPayment, MONTH_RE, recordMonths, recordPayment } from '../services/payments.js';
 
 const r = Router();
-const METHODS = ['cash', 'ccp', 'baridimob', 'transfer'];
-const MONTH_RE = /^\d{4}-\d{2}$/;
-const thisMonth = () => new Date().toLocaleString('sv-SE').slice(0, 7);
+const monthOrCurrent = (m) => (MONTH_RE.test(m || '') ? m : currentMonth());
 
 /**
  * État des mensualités pour un mois : une ligne par inscription active,
  * avec le montant dû (tarif - remise), le montant payé et le statut.
  */
 r.get('/status', auth('admin'), (req, res) => {
-  const month = MONTH_RE.test(req.query.month || '') ? req.query.month : thisMonth();
+  const month = monthOrCurrent(req.query.month);
   const rows = q.all(
     `SELECT e.student_id, e.group_id, e.discount, g.name AS group_name, g.monthly_fee,
             sub.name_fr AS subject_fr, sub.name_ar AS subject_ar, sub.color,
@@ -63,116 +63,39 @@ r.get('/', auth('admin'), (req, res) => {
   );
 });
 
+// Encaisser une mensualité
 r.post('/', auth('admin'), (req, res) => {
-  const { student_id, group_id, month, amount, method, note } = req.body || {};
-  if (!MONTH_RE.test(month || '')) throw new HttpError(400, 'invalid_month');
-  if (!(Number(amount) > 0)) throw new HttpError(400, 'invalid_amount');
-  if (!q.get('SELECT 1 FROM enrollments WHERE student_id = ? AND group_id = ?', student_id, group_id))
-    throw new HttpError(400, 'not_enrolled');
-  const id = tx(() => {
-    const { lastInsertRowid } = q.run(
-      `INSERT INTO payments (student_id, group_id, month, amount, method, note, recorded_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      student_id,
-      group_id,
-      month,
-      Math.round(Number(amount)),
-      METHODS.includes(method) ? method : 'cash',
-      note,
-      req.user.id,
-    );
-    const pid = Number(lastInsertRowid);
-    const receipt = `R${month.replace('-', '')}-${String(pid).padStart(5, '0')}`;
-    q.run('UPDATE payments SET receipt_no = ? WHERE id = ?', receipt, pid);
-    return pid;
+  const b = req.body || {};
+  const id = recordPayment({
+    studentId: b.student_id,
+    groupId: b.group_id,
+    month: b.month,
+    amount: b.amount,
+    method: b.method,
+    note: b.note,
+    recordedBy: req.user.id,
   });
   res.status(201).json(receiptOf(id));
 });
 
-/**
- * Régler plusieurs mois d'un coup (ex. un parent qui paie octobre + novembre).
- * Pour chaque mois, on encaisse uniquement ce qui reste dû ; un reçu par mois.
- */
+// Régler plusieurs mois d'un coup (seul le reste dû de chaque mois est encaissé)
 r.post('/batch', auth('admin'), (req, res) => {
-  const { student_id, group_id, months, method, note } = req.body || {};
-  if (!Array.isArray(months) || !months.length || !months.every((m) => MONTH_RE.test(m))) throw new HttpError(400, 'invalid_month');
-  const e = q.get(
-    `SELECT MAX(g.monthly_fee - e.discount, 0) AS due FROM enrollments e JOIN class_groups g ON g.id = e.group_id
-     WHERE e.student_id = ? AND e.group_id = ?`,
-    student_id,
-    group_id,
-  );
-  if (!e) throw new HttpError(400, 'not_enrolled');
-  const created = tx(() =>
-    [...new Set(months)].sort().flatMap((month) => {
-      const paid = q.get('SELECT IFNULL(SUM(amount), 0) AS v FROM payments WHERE student_id = ? AND group_id = ? AND month = ?', student_id, group_id, month).v;
-      const amount = e.due - paid;
-      if (amount <= 0) return [];
-      const { lastInsertRowid } = q.run(
-        'INSERT INTO payments (student_id, group_id, month, amount, method, note, recorded_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        student_id,
-        group_id,
-        month,
-        amount,
-        METHODS.includes(method) ? method : 'cash',
-        note,
-        req.user.id,
-      );
-      const id = Number(lastInsertRowid);
-      q.run('UPDATE payments SET receipt_no = ? WHERE id = ?', `R${month.replace('-', '')}-${String(id).padStart(5, '0')}`, id);
-      return [{ id, month, amount }];
-    }),
-  );
-  res.status(201).json({ count: created.length, total: created.reduce((a, p) => a + p.amount, 0), payments: created });
+  const b = req.body || {};
+  const result = recordMonths({ studentId: b.student_id, groupId: b.group_id, months: b.months, method: b.method, note: b.note, recordedBy: req.user.id });
+  res.status(201).json(result);
 });
 
-/**
- * Annuler un paiement (erreur de saisie, remboursement…).
- * Le paiement sort des totaux, mais une trace complète est conservée : qui, quand, pourquoi.
- * Il n'y a volontairement plus de suppression « silencieuse ».
- */
-const PAYMENT_WITH_NAMES = `
-  SELECT p.*, u.first_name || ' ' || u.last_name AS student_name, g.name AS group_name
-  FROM payments p JOIN users u ON u.id = p.student_id JOIN class_groups g ON g.id = p.group_id`;
-
-const readReason = (body) => {
-  const reason = String(body?.reason || '').trim();
-  if (reason.length < 3) throw new HttpError(400, 'reason_required');
-  return reason.slice(0, 500);
-};
-
-/** Déplace un paiement vers le journal des annulations (à appeler dans une transaction). */
-function archiveAndRemove(p, userId, reason) {
-  q.run(
-    `INSERT INTO cancelled_payments (id, student_id, group_id, student_name, group_name, month, amount, method, receipt_no, note,
-                                     recorded_by, paid_at, cancelled_by, reason)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    p.id, p.student_id, p.group_id, p.student_name, p.group_name, p.month, p.amount, p.method, p.receipt_no, p.note,
-    p.recorded_by, p.paid_at, userId, reason,
-  );
-  q.run('DELETE FROM payments WHERE id = ?', p.id);
-}
-
+// Annuler un paiement (trace conservée)
 r.post('/:id/cancel', auth('admin'), (req, res) => {
-  const reason = readReason(req.body);
-  const p = q.get(`${PAYMENT_WITH_NAMES} WHERE p.id = ?`, req.params.id);
-  if (!p) throw new HttpError(404, 'not_found');
-  tx(() => archiveAndRemove(p, req.user.id, reason));
+  cancelPayment({ paymentId: req.params.id, userId: req.user.id, reason: req.body?.reason });
   res.json({ ok: true });
 });
 
-/**
- * « Marquer comme impayé » : annule tous les paiements d'un élève pour un cours et un mois
- * (ex. mois enregistré payé par erreur). Chaque reçu annulé reste tracé avec le motif.
- */
+// « Marquer comme impayé » : annule tous les paiements du mois pour ce cours
 r.post('/cancel-month', auth('admin'), (req, res) => {
-  const reason = readReason(req.body);
-  const { student_id, group_id, month } = req.body || {};
-  if (!MONTH_RE.test(month || '')) throw new HttpError(400, 'invalid_month');
-  const list = q.all(`${PAYMENT_WITH_NAMES} WHERE p.student_id = ? AND p.group_id = ? AND p.month = ?`, student_id, group_id, month);
-  if (!list.length) throw new HttpError(404, 'not_found');
-  tx(() => list.forEach((p) => archiveAndRemove(p, req.user.id, reason)));
-  res.json({ ok: true, count: list.length, total: list.reduce((a, p) => a + p.amount, 0) });
+  const b = req.body || {};
+  const result = cancelMonth({ studentId: b.student_id, groupId: b.group_id, month: b.month, userId: req.user.id, reason: b.reason });
+  res.json({ ok: true, ...result });
 });
 
 // Journal des paiements annulés
@@ -194,7 +117,7 @@ r.get('/cancelled', auth('admin'), (req, res) => {
 
 // Paiements de l'élève connecté + ce qu'il doit ce mois-ci
 r.get('/mine', auth('student'), (req, res) => {
-  const month = thisMonth();
+  const month = currentMonth();
   res.json({
     month,
     current: q.all(
@@ -218,7 +141,7 @@ r.get('/mine', auth('student'), (req, res) => {
 
 // Rémunération des enseignants : part (%) des mensualités encaissées pour leurs groupes
 r.get('/teachers', auth('admin'), (req, res) => {
-  const month = MONTH_RE.test(req.query.month || '') ? req.query.month : thisMonth();
+  const month = monthOrCurrent(req.query.month);
   res.json({
     month,
     rows: q.all(

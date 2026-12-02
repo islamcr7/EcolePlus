@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { q, tx } from '../db.js';
 import { auth, assertManage, HttpError } from '../auth.js';
+import { today } from '../months.js';
 
 const r = Router();
 const STATUSES = ['present', 'absent', 'late', 'excused'];
@@ -8,7 +9,7 @@ const STATUSES = ['present', 'absent', 'late', 'excused'];
 // Feuille d'appel d'un groupe pour une date
 r.get('/group/:groupId', auth('admin', 'teacher'), (req, res) => {
   assertManage(req.user, req.params.groupId);
-  const date = req.query.date || new Date().toLocaleString('sv-SE').slice(0, 10);
+  const date = req.query.date || today();
   const session = q.get('SELECT * FROM sessions WHERE group_id = ? AND date = ?', req.params.groupId, date) || null;
   const students = q.all(
     `SELECT u.id, u.first_name, u.last_name, u.first_name_ar, u.last_name_ar, a.status, s.health_notes

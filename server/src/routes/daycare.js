@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { q, tx } from '../db.js';
 import { auth, HttpError } from '../auth.js';
 import { CRECHE_LEVELS } from '../levels.js';
+import { today } from '../months.js';
 import { requireFeature } from './settings.js';
 
 const r = Router();
@@ -12,7 +13,6 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MEALS = ['all', 'half', 'little', 'none'];
 const MOODS = ['happy', 'calm', 'tired', 'upset'];
-const today = () => new Date().toLocaleString('sv-SE').slice(0, 10);
 
 /** Sections crèche visibles par l'utilisateur (admin : toutes ; éducatrice : les siennes). */
 function sectionsFor(user) {

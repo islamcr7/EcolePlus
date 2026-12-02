@@ -1,13 +1,12 @@
 import { Router } from 'express';
 import { q } from '../db.js';
 import { auth } from '../auth.js';
+import { currentMonth, today } from '../months.js';
 import { announcementsFor } from './announcements.js';
 import { weakAccounts } from '../users.js';
 
 const r = Router();
 
-const today = () => new Date().toLocaleString('sv-SE').slice(0, 10);
-const thisMonth = () => new Date().toLocaleString('sv-SE').slice(0, 7);
 
 const SLOT_SELECT = `
   SELECT s.day, s.start_time, s.end_time, g.id AS group_id, g.name AS group_name,
@@ -28,7 +27,7 @@ r.get('/', auth(), (req, res) => {
   const announcements = announcementsFor(req.user, 5);
 
   if (role === 'admin') {
-    const month = thisMonth();
+    const month = currentMonth();
     const enrolled = q.get(
       `SELECT IFNULL(SUM(MAX(g.monthly_fee - e.discount, 0)), 0) AS due
        FROM enrollments e JOIN class_groups g ON g.id = e.group_id WHERE e.active = 1 AND g.active = 1`,
@@ -95,7 +94,7 @@ r.get('/', auth(), (req, res) => {
     `SELECT COUNT(*) AS total, SUM(status IN ('present', 'late')) AS present FROM attendance WHERE student_id = ?`,
     id,
   );
-  const month = thisMonth();
+  const month = currentMonth();
   const balance = q.get(
     `SELECT IFNULL(SUM(MAX(g.monthly_fee - e.discount, 0)), 0) AS due,
             IFNULL((SELECT SUM(amount) FROM payments WHERE student_id = ? AND month = ?), 0) AS paid
