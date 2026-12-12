@@ -52,7 +52,7 @@ r.get('/today', auth('admin', 'teacher'), requireFeature('creche_enabled'), (req
     s.children = q.all(
       `SELECT u.id, u.first_name, u.last_name, u.first_name_ar, u.last_name_ar,
               st.birth_date, st.health_notes, st.pickup_persons, st.parent_name, st.parent_phone,
-              d.arrived_at, d.left_at, d.picked_up_by, d.meal, d.nap_from, d.nap_to, d.mood, d.note, d.updated_at
+              d.arrived_at, d.left_at, d.picked_up_by, d.meal, d.nap_from, d.nap_to, d.mood, d.note, d.diapers, d.updated_at
        FROM enrollments e
        JOIN users u ON u.id = e.student_id
        JOIN students st ON st.user_id = u.id
@@ -85,17 +85,22 @@ r.put('/day/:childId/:date', auth('admin', 'teacher'), requireFeature('creche_en
   if ('mood' in b) next.mood = MOODS.includes(b.mood) ? b.mood : null;
   if ('picked_up_by' in b) next.picked_up_by = String(b.picked_up_by || '').trim().slice(0, 120) || null;
   if ('note' in b) next.note = String(b.note || '').trim().slice(0, 1000) || null;
+  if ('diapers' in b) {
+    const n = b.diapers === null || b.diapers === '' ? null : Math.round(Number(b.diapers));
+    if (n !== null && !(n >= 0 && n <= 20)) throw new HttpError(400, 'invalid_value');
+    next.diapers = n;
+  }
   if (next.arrived_at && next.left_at && next.left_at < next.arrived_at) throw new HttpError(400, 'invalid_time');
 
   tx(() => {
     q.run(
-      `INSERT INTO daycare_days (child_id, date, arrived_at, left_at, picked_up_by, meal, nap_from, nap_to, mood, note, updated_by, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+      `INSERT INTO daycare_days (child_id, date, arrived_at, left_at, picked_up_by, meal, nap_from, nap_to, mood, note, diapers, updated_by, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
        ON CONFLICT (child_id, date) DO UPDATE SET
          arrived_at = excluded.arrived_at, left_at = excluded.left_at, picked_up_by = excluded.picked_up_by,
          meal = excluded.meal, nap_from = excluded.nap_from, nap_to = excluded.nap_to, mood = excluded.mood,
-         note = excluded.note, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
-      childId, date, next.arrived_at, next.left_at, next.picked_up_by, next.meal, next.nap_from, next.nap_to, next.mood, next.note, req.user.id,
+         note = excluded.note, diapers = excluded.diapers, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
+      childId, date, next.arrived_at, next.left_at, next.picked_up_by, next.meal, next.nap_from, next.nap_to, next.mood, next.note, next.diapers ?? null, req.user.id,
     );
     // L'arrivée vaut présence dans l'appel de la section (même historique que les autres groupes)
     if (next.arrived_at && !current.arrived_at) {
@@ -132,6 +137,46 @@ r.get('/child/:childId', auth('admin', 'teacher'), requireFeature('creche_enable
       Math.min(Number(req.query.limit) || 15, 90),
     ),
   );
+});
+
+// Bilan du mois : jours de présence, heures moyennes et durée totale par enfant (facturation, suivi)
+const toMin = (hhmm) => (hhmm ? Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5)) : null);
+const toHHMM = (min) => (min == null ? null : `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(Math.round(min % 60)).padStart(2, '0')}`);
+const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+
+r.get('/report', auth('admin', 'teacher'), requireFeature('creche_enabled'), (req, res) => {
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(req.query.month || '') ? req.query.month : today().slice(0, 7);
+  const sections = sectionsFor(req.user);
+  for (const s of sections) {
+    const children = q.all(
+      `SELECT u.id, u.first_name, u.last_name, u.first_name_ar, u.last_name_ar
+       FROM enrollments e JOIN users u ON u.id = e.student_id
+       WHERE e.group_id = ? AND e.active = 1 AND u.active = 1
+       ORDER BY u.first_name, u.last_name`,
+      s.id,
+    );
+    for (const c of children) {
+      const days = q.all(
+        `SELECT date, arrived_at, left_at FROM daycare_days
+         WHERE child_id = ? AND date LIKE ? AND arrived_at IS NOT NULL ORDER BY date`,
+        c.id,
+        `${month}-%`,
+      );
+      const arrivals = days.map((d) => toMin(d.arrived_at));
+      const departures = days.filter((d) => d.left_at).map((d) => toMin(d.left_at));
+      const minutes = days.reduce((sum, d) => sum + (d.left_at ? toMin(d.left_at) - toMin(d.arrived_at) : 0), 0);
+      Object.assign(c, {
+        days: days.map((d) => Number(d.date.slice(8, 10))),
+        present_days: days.length,
+        avg_arrival: toHHMM(avg(arrivals)),
+        avg_departure: toHHMM(avg(departures)),
+        hours: Math.round(minutes / 6) / 10,
+      });
+    }
+    s.children = children;
+  }
+  const [y, m] = month.split('-').map(Number);
+  res.json({ month, days_in_month: new Date(y, m, 0).getDate(), sections });
 });
 
 // ---------- Installation en un clic ----------

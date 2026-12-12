@@ -642,6 +642,11 @@ function DaycareLog({ childId }) {
                         <Icon name="moon" size={13} /> {fmtRange(d.nap_from, d.nap_to || '…')}
                       </span>
                     )}
+                    {d.diapers != null && (
+                      <span className="dl-tag">
+                        <Icon name="refresh" size={13} /> {t('creche.diapers')} : {d.diapers}
+                      </span>
+                    )}
                     {d.mood && (
                       <span className={`dl-tag tone-${tone(d.mood, 'upset', ['tired'])}`}>
                         <Icon name="smile" size={13} /> {t(`creche.mood_${d.mood}`)}

@@ -109,6 +109,11 @@ Activable dans **Paramètres › Fonctionnalités › Section crèche / préscol
 - **Page Crèche** (admin, et éducatrice ayant une section) : arrivée / départ à l'heure exacte, personne qui
   récupère l'enfant (choisie parmi les personnes autorisées, avertissement sinon), cahier de liaison
   (repas, sieste, humeur, petit mot). L'arrivée compte comme présence dans l'appel de la section.
+- **Recherche et filtre** par statut (pas arrivé / présent / parti), **compteur de changes** pour les
+  sections Bébés et Moyens, bouton **appeler le parent** et **résumé WhatsApp** de la journée (message
+  pré-rempli, envoyé par l'utilisateur depuis son téléphone).
+- **Bilan du mois** (onglet) : jours de présence, heures moyennes d'arrivée et de départ, total d'heures et
+  grille jour par jour (vendredi grisé), imprimable.
 - **Fiche de l'enfant** : historique du cahier de liaison.
 - Base : une table ajoutée (`daycare_days`). Retour arrière : étiquette git `avant-creche-v2` et sauvegarde
   de la base dans `server/data/backups/`.

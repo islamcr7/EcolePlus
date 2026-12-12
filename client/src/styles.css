@@ -642,7 +642,14 @@ input[type='search']::-webkit-search-cancel-button { display: none; }
   #receipt, #receipt * { visibility: visible; }
   #receipt { position: absolute; inset: 0 auto auto 0; width: 100%; border: 1px solid #000; }
   .no-print { display: none; }
+  body:has(#creche-report) * { visibility: hidden; }
+  #creche-report, #creche-report * { visibility: visible; }
+  #creche-report { position: absolute; inset: 0 auto auto 0; width: 100%; }
+  #creche-report .card { box-shadow: none; break-inside: avoid; margin-bottom: 12px; }
+  #creche-report .table th, #creche-report .table td { padding: 4px 6px; font-size: 0.72rem; }
+  .print-only { display: block !important; }
 }
+.print-only { display: none; }
 
 /* Paramètres : interrupteurs de fonctionnalités */
 .settings-features { margin-bottom: 16px; }
@@ -764,6 +771,23 @@ input[type='search']::-webkit-search-cancel-button { display: none; }
 .log-note { min-height: 0; font-size: 0.88rem; }
 .log-times summary { cursor: pointer; font-size: 0.8rem; color: var(--muted); }
 .log-times .nap-times { margin-top: 6px; }
+.creche-daybar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.creche-daybar > strong { font-size: 1.05rem; margin-inline-end: auto; }
+.creche-daybar .month-picker strong { min-width: 130px; text-align: center; }
+.creche-toolbar { flex-wrap: wrap; gap: 10px; }
+.creche-toolbar .search-box { flex: 1; min-width: 220px; max-width: 360px; }
+.counter { display: inline-flex; align-items: center; gap: 10px; }
+.counter strong { min-width: 22px; text-align: center; font-size: 1.05rem; }
+.counter .icon-btn { width: 34px; height: 34px; font-size: 1.15rem; }
+.child-contact { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border-top: 1px solid #eef0f3; padding-top: 10px; }
+.child-contact > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wa-btn { color: #067647; border-color: #abefc6; }
+.report-table .num { text-align: center; white-space: nowrap; }
+.report-table td:first-child { white-space: nowrap; }
+.report-table .day-col { padding: 6px 2px; min-width: 22px; text-align: center; font-size: 0.72rem; }
+.report-table .day-col.is-off { background: #f2f4f7; }
+.day-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #12b76a; }
+.dl-tag .icon { vertical-align: -2px; }
 
 /* Paramètres : installation de la crèche */
 .setup-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 8px 0 0; padding: 10px 12px; background: #f8f9fb; border-radius: 10px; }

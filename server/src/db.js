@@ -29,6 +29,7 @@ function ensureColumn(table, column, definition) {
 ensureColumn('users', 'can_login', 'INTEGER NOT NULL DEFAULT 1'); // 0 = enfant de crèche (pas de compte)
 ensureColumn('students', 'health_notes', 'TEXT'); // allergies, traitements…
 ensureColumn('students', 'pickup_persons', 'TEXT'); // personnes autorisées à récupérer l'enfant
+ensureColumn('daycare_days', 'diapers', 'INTEGER'); // nombre de changes (bébés)
 
 // node:sqlite refuse `undefined` et les booléens : on les normalise.
 // Les chaînes vides (champs de formulaire laissés vides) deviennent NULL :
