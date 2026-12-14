@@ -375,7 +375,7 @@ a.tt-event:hover { background: color-mix(in srgb, var(--c) 20%, white); }
 
 /* Confirmation */
 .confirm-body { display: flex; gap: 14px; align-items: flex-start; }
-.confirm-body p { margin: 6px 0 0; font-size: 0.98rem; }
+.confirm-body p { margin: 6px 0 0; font-size: 0.98rem; white-space: pre-line; }
 .confirm-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #eff8ff; color: var(--blue); flex: none; }
 .confirm-icon.is-danger { background: #fef3f2; color: var(--red); }
 

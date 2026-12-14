@@ -63,7 +63,9 @@ export function useAction() {
     setBusy(true);
     try {
       const r = await fn();
-      if (successMsg) toast(successMsg);
+      // successMsg peut dépendre de la réponse (ex. « supprimé » ou « archivé »)
+      const msg = typeof successMsg === 'function' ? successMsg(r) : successMsg;
+      if (msg) toast(msg);
       return r ?? true;
     } catch (e) {
       toast(error(e), 'error');

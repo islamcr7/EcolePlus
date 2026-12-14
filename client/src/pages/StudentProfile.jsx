@@ -258,8 +258,8 @@ export default function StudentProfile() {
 
             <div className="danger-zone">
               <ConfirmButton
-                message={`${t('common.confirmDelete')} « ${name(s)} »`}
-                onConfirm={async () => (await run(() => api.del(`/students/${s.id}`))) && navigate('/students')}
+                message={`${t('common.confirmDelete')} « ${name(s)} »\n${t('common.deleteKeepsPayments')}`}
+                onConfirm={async () => (await run(() => api.del(`/students/${s.id}`), (r) => (r?.archived ? t('common.archivedKept') : t('common.deleted')))) && navigate('/students')}
               >
                 <Icon name="trash" size={15} /> {t('common.delete')} {name(s)}
               </ConfirmButton>

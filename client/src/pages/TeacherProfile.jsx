@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { DAYS, PAYMENT_METHODS, streamLabel, WEEK_ORDER } from '../lib/constants.js';
-import { fmtDA, fmtDate, fmtMonth, fmtSchoolYear, fmtRange } from '../lib/format.js';
+import { fmtDA, fmtDate, fmtDateTime, fmtMonth, fmtSchoolYear, fmtRange } from '../lib/format.js';
 import {
   Async, Avatar, Badge, Card, ConfirmButton, CredentialsModal, Empty, Field, FormModal, Modal, SubjectTag, useAction, useFetch,
 } from '../components/ui.jsx';
@@ -250,10 +250,29 @@ export default function TeacherProfile() {
               </Card>
             )}
 
+            {d.cancelledPayouts?.length > 0 && (
+              <Card title={t('tp.cancelledPayouts')} pad={false} className="cancelled-payouts-card">
+                <ul className="cancelled-list">
+                  {d.cancelledPayouts.map((c) => (
+                    <li key={c.id}>
+                      <div className="cancelled-main">
+                        <strong className="struck">{fmtDA(c.amount, t)}</strong>
+                        <span className="small">{fmtMonth(c.month, locale)} · {t(`pay.m.${c.method}`)}</span>
+                      </div>
+                      <div className="cancelled-reason" dir="auto">« {c.reason} »</div>
+                      <div className="muted small">
+                        {t('pay.cancelledBy', { name: `${c.by_first || ''} ${c.by_last || ''}`.trim() || '—', date: fmtDateTime(c.cancelled_at, locale) })}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
+
             <div className="danger-zone">
               <ConfirmButton
-                message={`${t('common.confirmDelete')} « ${name(p)} »`}
-                onConfirm={async () => (await run(() => api.del(`/teachers/${p.id}`))) && navigate('/teachers')}
+                message={`${t('common.confirmDelete')} « ${name(p)} »\n${t('common.deleteKeepsPayments')}`}
+                onConfirm={async () => (await run(() => api.del(`/teachers/${p.id}`), (r) => (r?.archived ? t('common.archivedKept') : t('common.deleted')))) && navigate('/teachers')}
               >
                 <Icon name="trash" size={15} /> {t('common.delete')} {name(p)}
               </ConfirmButton>
@@ -359,10 +378,35 @@ function GroupTile({ g }) {
   );
 }
 
+/** Annulation d'un versement : motif obligatoire, le versement est conservé dans l'historique des annulations. */
+function CancelPayoutModal({ payout, onClose, onDone }) {
+  const { t, locale } = useI18n();
+  const { run, busy } = useAction();
+  const [reason, setReason] = useState('');
+  return (
+    <FormModal
+      title={t('tp.cancelPayoutTitle')}
+      subtitle={`${fmtDA(payout.amount, t)} · ${fmtDate(payout.paid_at, locale)}`}
+      onClose={onClose}
+      busy={busy}
+      danger
+      submitLabel={t('tp.cancelPayout')}
+      onSubmit={async () => {
+        if (await run(() => api.post(`/teachers/payouts/${payout.id}/cancel`, { reason }), t('tp.payoutCancelled'))) onDone();
+      }}
+    >
+      <Field label={t('pay.cancelReason')} full required>
+        <textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('pay.cancelReasonPh')} required minLength={3} autoFocus dir="auto" />
+      </Field>
+      <p className="muted small field-full">{t('tp.cancelPayoutHint')}</p>
+    </FormModal>
+  );
+}
+
 /** Détail d'un mois : encaissé, part due, versements effectués. */
 function MonthModal({ month: m, share, onClose, onPay, onChanged }) {
   const { t, locale } = useI18n();
-  const { run } = useAction();
+  const [cancelling, setCancelling] = useState(null); // versement à annuler
   return (
     <Modal title={fmtMonth(m.month, locale)} subtitle={t(`out.${m.status}`)} onClose={onClose}>
       <div className="pay-summary">
@@ -379,7 +423,9 @@ function MonthModal({ month: m, share, onClose, onPay, onChanged }) {
                 <strong>{fmtDA(po.amount, t)}</strong>
                 <span className="muted small"> · {t(`pay.m.${po.method}`)} · {fmtDate(po.paid_at, locale)}{po.note ? ` · ${po.note}` : ''}</span>
               </span>
-              <ConfirmButton onConfirm={async () => (await run(() => api.del(`/teachers/payouts/${po.id}`))) && onChanged()} />
+              <button type="button" className="btn btn-ghost btn-sm danger" onClick={() => setCancelling(po)}>
+                {t('tp.cancelPayout')}
+              </button>
             </li>
           ))}
         </ul>
@@ -394,6 +440,7 @@ function MonthModal({ month: m, share, onClose, onPay, onChanged }) {
           </button>
         )}
       </div>
+      {cancelling && <CancelPayoutModal payout={cancelling} onClose={() => setCancelling(null)} onDone={() => (setCancelling(null), onChanged())} />}
     </Modal>
   );
 }

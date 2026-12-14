@@ -114,10 +114,11 @@ CREATE TABLE IF NOT EXISTS grades (
 );
 
 -- Mensualités : month au format YYYY-MM, montants en dinars algériens (DA)
+-- RESTRICT : un élève ou un groupe qui a des paiements ne peut pas être supprimé (il est archivé).
 CREATE TABLE IF NOT EXISTS payments (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  student_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  group_id    INTEGER NOT NULL REFERENCES class_groups(id) ON DELETE CASCADE,
+  student_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  group_id    INTEGER NOT NULL REFERENCES class_groups(id) ON DELETE RESTRICT,
   month       TEXT NOT NULL,
   amount      INTEGER NOT NULL CHECK (amount > 0),
   method      TEXT NOT NULL DEFAULT 'cash',
@@ -186,7 +187,7 @@ CREATE TABLE IF NOT EXISTS settings (
 -- Versements faits aux enseignants (leur part des mensualités encaissées), par mois de référence
 CREATE TABLE IF NOT EXISTS teacher_payouts (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  teacher_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  teacher_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT, -- enseignant payé : archivé, jamais supprimé
   month       TEXT NOT NULL,
   amount      INTEGER NOT NULL CHECK (amount > 0),
   method      TEXT NOT NULL DEFAULT 'cash',
@@ -209,6 +210,22 @@ CREATE TABLE IF NOT EXISTS cancelled_payments (
   amount       INTEGER NOT NULL,
   method       TEXT,
   receipt_no   TEXT,
+  note         TEXT,
+  recorded_by  INTEGER,
+  paid_at      TEXT,
+  cancelled_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  cancelled_at TEXT NOT NULL DEFAULT (datetime('now')),
+  reason       TEXT NOT NULL
+);
+
+-- Versements aux enseignants annulés : copie du versement + qui l'a annulé, quand et pourquoi.
+CREATE TABLE IF NOT EXISTS cancelled_payouts (
+  id           INTEGER PRIMARY KEY,
+  teacher_id   INTEGER,
+  teacher_name TEXT,
+  month        TEXT NOT NULL,
+  amount       INTEGER NOT NULL,
+  method       TEXT,
   note         TEXT,
   recorded_by  INTEGER,
   paid_at      TEXT,

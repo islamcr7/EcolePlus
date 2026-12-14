@@ -252,9 +252,19 @@ r.put('/:id', (req, res) => {
   res.json({ ok: true });
 });
 
+// Un élève qui a des paiements n'est jamais supprimé : il est archivé (compte désactivé, inscriptions closes)
+// pour garder ses reçus. Sans paiement, il est réellement supprimé.
 r.delete('/:id', (req, res) => {
-  q.run("DELETE FROM users WHERE id = ? AND role = 'student'", req.params.id);
-  res.json({ ok: true });
+  const id = Number(req.params.id);
+  if (!q.get("SELECT 1 FROM users WHERE id = ? AND role = 'student'", id)) throw new HttpError(404, 'not_found');
+  const archived = !!q.get('SELECT 1 FROM payments WHERE student_id = ? LIMIT 1', id);
+  tx(() => {
+    if (archived) {
+      q.run('UPDATE users SET active = 0 WHERE id = ?', id);
+      q.run('UPDATE enrollments SET active = 0 WHERE student_id = ?', id);
+    } else q.run('DELETE FROM users WHERE id = ?', id);
+  });
+  res.json({ ok: true, archived });
 });
 
 r.post('/:id/reset-password', blockInDemo, (req, res) => {

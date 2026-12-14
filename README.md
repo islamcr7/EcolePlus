@@ -37,6 +37,11 @@ Pour recharger les données de démo : arrêter le serveur, puis `npm run reset-
   Mots de passe de 8 caractères minimum.
 - **Paiements** : un encaissement ne se supprime plus ; il s'**annule** avec un motif obligatoire,
   et la trace (reçu, montant, qui, quand, pourquoi) reste visible dans Paiements › Historique › Annulés.
+  Même règle pour les **versements aux enseignants** (fiche enseignant › Versements annulés).
+- **Historique financier protégé** : supprimer un élève, un groupe ou un enseignant qui a déjà des
+  paiements ou des versements l'**archive** (désactivé) au lieu de l'effacer, et la base elle-même refuse
+  d'effacer un paiement par ricochet (`ON DELETE RESTRICT`). Les bases plus anciennes sont migrées au
+  démarrage, après une copie dans `server/data/backups/`.
 - **Navigateur** : en-têtes de sécurité (CSP, anti-intégration dans une autre page, nosniff).
 - **À faire à l'hébergement** : servir le site en **HTTPS** (ex. Caddy ou nginx + Let's Encrypt) ;
   derrière un tel proxy, définir `TRUST_PROXY=1`. Sauvegarder régulièrement `server/data/`.

@@ -4,7 +4,7 @@ import { auth, HttpError } from '../auth.js';
 import { blockInDemo } from '../demo.js';
 import { createUser, updateUser, resetPassword, USER_COLS } from '../users.js';
 import { addMonths, currentMonth, isSummer, schoolYearOf } from '../months.js';
-import { assertMonth, normalizeMethod } from '../services/payments.js';
+import { assertMonth, normalizeMethod, readReason } from '../services/payments.js';
 
 const r = Router();
 
@@ -47,8 +47,12 @@ r.put('/:id', auth('admin'), (req, res) => {
 r.delete('/:id', auth('admin'), (req, res) => {
   const n = q.get('SELECT COUNT(*) AS n FROM class_groups WHERE teacher_id = ? AND active = 1', req.params.id).n;
   if (n) throw new HttpError(409, 'teacher_has_groups');
-  q.run("DELETE FROM users WHERE id = ? AND role = 'teacher'", req.params.id);
-  res.json({ ok: true });
+  if (!q.get("SELECT 1 FROM users WHERE id = ? AND role = 'teacher'", req.params.id)) throw new HttpError(404, 'not_found');
+  // Enseignant déjà payé : archivé (compte désactivé) pour garder l'historique des versements
+  const archived = !!q.get('SELECT 1 FROM teacher_payouts WHERE teacher_id = ? LIMIT 1', req.params.id);
+  if (archived) q.run('UPDATE users SET active = 0 WHERE id = ?', req.params.id);
+  else q.run('DELETE FROM users WHERE id = ?', req.params.id);
+  res.json({ ok: true, archived });
 });
 
 r.post('/:id/reset-password', auth('admin'), blockInDemo, (req, res) => res.json({ password: resetPassword(req.params.id) }));
@@ -168,6 +172,12 @@ r.get('/:id/overview', auth('admin'), (req, res) => {
     groups,
     slots,
     months,
+    cancelledPayouts: q.all(
+      `SELECT cp.*, cb.first_name AS by_first, cb.last_name AS by_last
+       FROM cancelled_payouts cp LEFT JOIN users cb ON cb.id = cp.cancelled_by
+       WHERE cp.teacher_id = ? ORDER BY cp.cancelled_at DESC, cp.id DESC LIMIT 30`,
+      id,
+    ),
     totals: {
       groups: activeGroups.length,
       students: q.get(
@@ -216,8 +226,23 @@ r.post('/:id/payouts', auth('admin'), (req, res) => {
   res.status(201).json({ id: Number(lastInsertRowid) });
 });
 
-r.delete('/payouts/:pid', auth('admin'), (req, res) => {
-  q.run('DELETE FROM teacher_payouts WHERE id = ?', req.params.pid);
+// Annuler un versement : motif obligatoire, copie conservée dans cancelled_payouts (jamais de suppression sans trace)
+r.post('/payouts/:pid/cancel', auth('admin'), (req, res) => {
+  const reason = readReason(req.body?.reason);
+  const p = q.get(
+    `SELECT tp.*, u.first_name || ' ' || u.last_name AS teacher_name
+     FROM teacher_payouts tp JOIN users u ON u.id = tp.teacher_id WHERE tp.id = ?`,
+    req.params.pid,
+  );
+  if (!p) throw new HttpError(404, 'not_found');
+  tx(() => {
+    q.run(
+      `INSERT INTO cancelled_payouts (id, teacher_id, teacher_name, month, amount, method, note, recorded_by, paid_at, cancelled_by, reason)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      p.id, p.teacher_id, p.teacher_name, p.month, p.amount, p.method, p.note, p.recorded_by, p.paid_at, req.user.id, reason,
+    );
+    q.run('DELETE FROM teacher_payouts WHERE id = ?', p.id);
+  });
   res.json({ ok: true });
 });
 

@@ -31,6 +31,41 @@ ensureColumn('students', 'health_notes', 'TEXT'); // allergies, traitements…
 ensureColumn('students', 'pickup_persons', 'TEXT'); // personnes autorisées à récupérer l'enfant
 ensureColumn('daycare_days', 'diapers', 'INTEGER'); // nombre de changes (bébés)
 
+/**
+ * Historique financier protégé : les bases créées avant cette version suppriment en cascade les paiements
+ * d'un élève, d'un groupe ou d'un enseignant supprimé. SQLite ne sait pas modifier une clé étrangère :
+ * on reconstruit la table avec ON DELETE RESTRICT, après une copie de sauvegarde de la base.
+ */
+function protectFinancialHistory(tables) {
+  const toFix = tables.filter((t) => /ON DELETE CASCADE/i.test(db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(t)?.sql || ''));
+  if (!toFix.length) return;
+  const backups = path.join(DATA_DIR, 'backups');
+  fs.mkdirSync(backups, { recursive: true });
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+  db.exec(`VACUUM INTO '${path.join(backups, `school-avant-protection-paiements-${stamp}.db`).replace(/'/g, "''")}'`);
+  db.exec('PRAGMA foreign_keys = OFF');
+  try {
+    db.exec('BEGIN');
+    for (const t of toFix) {
+      const sql = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(t).sql;
+      const indexes = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL").all(t).map((i) => i.sql);
+      const fixed = sql.replace(/ON DELETE CASCADE/gi, 'ON DELETE RESTRICT').replace(/^CREATE TABLE\s+("?\w+"?)/i, `CREATE TABLE "${t}__new"`);
+      db.exec(fixed);
+      db.exec(`INSERT INTO "${t}__new" SELECT * FROM "${t}"`);
+      db.exec(`DROP TABLE "${t}"`);
+      db.exec(`ALTER TABLE "${t}__new" RENAME TO "${t}"`);
+      for (const i of indexes) db.exec(i);
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON');
+  }
+}
+protectFinancialHistory(['payments', 'teacher_payouts']);
+
 // node:sqlite refuse `undefined` et les booléens : on les normalise.
 // Les chaînes vides (champs de formulaire laissés vides) deviennent NULL :
 // dans les filtres SQL, utiliser `? IS NULL OR ...` plutôt que `? = ''`.

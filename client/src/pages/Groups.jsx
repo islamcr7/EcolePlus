@@ -145,7 +145,7 @@ export function GroupForm({ group, onClose, onSaved }) {
 
   const remove = async () => {
     if (!(await confirm(`${t('common.confirmDelete')} « ${group.name} »`))) return;
-    if (await run(() => api.del(`/groups/${group.id}`))) onSaved();
+    if (await run(() => api.del(`/groups/${group.id}`), (r) => (r?.archived ? t('common.archivedKept') : t('common.deleted')))) onSaved();
   };
 
   return (
